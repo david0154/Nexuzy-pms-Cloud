@@ -1,0 +1,129 @@
+import type { KeyValueStore } from './types.ts';
+
+interface MemoryEntry {
+  value: string;
+  expiresAt: number | null;
+}
+
+export class MemoryStore implements KeyValueStore {
+  private data = new Map<string, MemoryEntry>();
+
+  private live(key: string): MemoryEntry | null {
+    const entry = this.data.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+      this.data.delete(key);
+      return null;
+    }
+    return entry;
+  }
+
+  async get(key: string): Promise<string | null> {
+    const entry = this.live(key);
+    return entry ? entry.value : null;
+  }
+
+  async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
+    const ttl = Number(ttlSeconds);
+    const expiresAt = Number.isFinite(ttl) && ttl > 0 ? Date.now() + ttl * 1000 : null;
+    this.data.set(key, { value: String(value), expiresAt });
+  }
+
+  async del(key: string): Promise<void> {
+    this.data.delete(key);
+  }
+
+  async keys(prefix: string): Promise<string[]> {
+    const now = Date.now();
+    const out: string[] = [];
+    for (const [key, entry] of this.data.entries()) {
+      if (entry.expiresAt !== null && entry.expiresAt <= now) {
+        this.data.delete(key);
+        continue;
+      }
+      if (key.startsWith(prefix)) out.push(key);
+    }
+    return out;
+  }
+}
+
+export class UpstashRestStore implements KeyValueStore {
+  private url: string;
+  private token: string;
+
+  constructor(url: string, token: string) {
+    this.url = url.replace(/\/+$/, '');
+    this.token = token;
+  }
+
+  private async command(args: Array<string | number>): Promise<unknown> {
+    const res = await fetch(this.url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${this.token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(args),
+      cache: 'no-store'
+    });
+    if (!res.ok) throw new Error(`Cloud store request failed with HTTP ${res.status}`);
+    const data = await res.json() as { result?: unknown; error?: string };
+    if (data.error) throw new Error(`Cloud store error: ${data.error}`);
+    return data.result;
+  }
+
+  async get(key: string): Promise<string | null> {
+    const result = await this.command(['GET', key]);
+    return result === null || result === undefined ? null : String(result);
+  }
+
+  async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
+    const ttl = Number(ttlSeconds);
+    if (Number.isFinite(ttl) && ttl > 0) {
+      await this.command(['SET', key, String(value), 'EX', Math.max(1, Math.ceil(ttl))]);
+    } else {
+      await this.command(['SET', key, String(value)]);
+    }
+  }
+
+  async del(key: string): Promise<void> {
+    await this.command(['DEL', key]);
+  }
+
+  async keys(prefix: string): Promise<string[]> {
+    const out: string[] = [];
+    let cursor = '0';
+    do {
+      const result = await this.command(['SCAN', cursor, 'MATCH', `${prefix}*`, 'COUNT', 200]) as [string, string[]];
+      cursor = String(result[0]);
+      for (const key of result[1] || []) out.push(String(key));
+    } while (cursor !== '0');
+    return out;
+  }
+}
+
+const GLOBAL_STORE_KEY = '__nexuzyPmsCloudStore';
+
+export function getStore(): KeyValueStore {
+  const g = globalThis as unknown as Record<string, KeyValueStore | undefined>;
+  if (g[GLOBAL_STORE_KEY]) return g[GLOBAL_STORE_KEY] as KeyValueStore;
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  const store = url && token ? new UpstashRestStore(url, token) : new MemoryStore();
+  g[GLOBAL_STORE_KEY] = store;
+  return store;
+}
+
+export async function readJson<T>(store: KeyValueStore, key: string): Promise<T | null> {
+  const raw = await store.get(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeJson(store: KeyValueStore, key: string, value: unknown, ttlSeconds?: number): Promise<void> {
+  await store.set(key, JSON.stringify(value), ttlSeconds);
+}
