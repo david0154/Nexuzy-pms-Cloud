@@ -7,7 +7,7 @@ export const PLATFORM_BRANDING = {
   name: 'Nexuzy PMS',
   attribution: 'Powered by Nexuzy PMS',
   developer: 'Developed by Nexuzy Lab',
-  logo_url: '/nexuzy-pms-logo.svg'
+  logo_url: '/logo.png'
 };
 
 export const DEFAULT_HOTEL_BRANDING = {

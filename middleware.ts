@@ -28,6 +28,9 @@ export function middleware(req: NextRequest) {
     pathname.startsWith('/staff') ||
     pathname.startsWith('/domain/') ||
     pathname === '/nexuzy-pms-logo.svg' ||
+    pathname === '/logo.png' ||
+    pathname === '/favicon.png' ||
+    pathname === '/nexuzy.ico' ||
     pathname === '/favicon.ico'
   ) {
     return NextResponse.next();

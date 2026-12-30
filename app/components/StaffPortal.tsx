@@ -187,7 +187,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
       <div className="topbar" style={{ margin: '-18px -18px 16px', borderRadius: 0 }}>
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/nexuzy-pms-logo.svg" alt="Nexuzy PMS" className="logo" />
+          <img src="/logo.png" alt="Nexuzy PMS" className="logo" />
           <div className="muted">Remote staff · {String(user.full_name || user.username || username)} · hotel {hotelId}</div>
         </div>
         <div className="row">

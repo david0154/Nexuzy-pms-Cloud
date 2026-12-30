@@ -5,7 +5,7 @@ export default function HomePage() {
     <main>
       <div className="topbar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/nexuzy-pms-logo.svg" alt="Nexuzy PMS" className="logo" />
+        <img src="/logo.png" alt="Nexuzy PMS" className="logo" />
         <div className="row">
           <Link href="/staff"><button type="button">Remote staff</button></Link>
           <Link href="/admin"><button type="button" className="gold">Cloud admin</button></Link>
@@ -38,7 +38,7 @@ export default function HomePage() {
       </section>
       <footer className="footer-brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/nexuzy-pms-logo.svg" alt="Nexuzy PMS" />
+        <img src="/logo.png" alt="Nexuzy PMS" />
         Powered by Nexuzy PMS · Developed by Nexuzy Lab
       </footer>
     </main>

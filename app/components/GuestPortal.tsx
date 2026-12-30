@@ -176,7 +176,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
     name: 'Nexuzy PMS',
     attribution: 'Powered by Nexuzy PMS',
     developer: 'Developed by Nexuzy Lab',
-    logo_url: '/nexuzy-pms-logo.svg'
+    logo_url: '/logo.png'
   };
   const primary = hotelBrand.primary_color || '#0f766e';
   const currency = hotelBrand.currency_symbol || '₹';
@@ -255,7 +255,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
         </div>
         <div className="footer-brand">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/nexuzy-pms-logo.svg" alt="Nexuzy PMS" />
+          <img src="/logo.png" alt="Nexuzy PMS" />
           Powered by Nexuzy PMS · Developed by Nexuzy Lab
         </div>
       </main>
@@ -408,7 +408,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
 
       <div className="footer-brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={platform.logo_url || '/nexuzy-pms-logo.svg'} alt={platform.name || 'Nexuzy PMS'} />
+        <img src={platform.logo_url || '/logo.png'} alt={platform.name || 'Nexuzy PMS'} />
         {platform.attribution || 'Powered by Nexuzy PMS'} · {platform.developer || 'Developed by Nexuzy Lab'}
       </div>
     </main>

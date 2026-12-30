@@ -197,7 +197,7 @@ export default function AdminPanel() {
       <div className="topbar" style={{ margin: '-18px -18px 16px', borderRadius: 0 }}>
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/nexuzy-pms-logo.svg" alt="Nexuzy PMS" className="logo" />
+          <img src="/logo.png" alt="Nexuzy PMS" className="logo" />
           <div className="muted">Nexuzy PMS Cloud · {session.email} · {session.role}</div>
         </div>
         <button type="button" onClick={logout}>Sign out</button>
