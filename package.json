@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "description": "Nexuzy PMS Cloud — optional communication infrastructure for Nexuzy PMS (Developed by Nexuzy Lab)",
+  "license": "MIT",
+  "author": "Nexuzy Lab (David <david@nexuzy.in>)",
+  "homepage": "https://github.com/david0154/Nexuzy-pms-Cloud#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/david0154/Nexuzy-pms-Cloud.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
