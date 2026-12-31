@@ -274,7 +274,7 @@ export default function AdminPanel() {
       setReauthToken(String(body.reauth_token || ''));
       setReauthPassword('');
       setReauthCode('');
-      setNotice('Sensitive actions are unlocked for 5 minutes.');
+      setNotice('Sensitive actions are unlocked for 10 minutes.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Confirmation failed.');
     } finally {
@@ -396,7 +396,7 @@ export default function AdminPanel() {
 
       <div className="card" style={{ marginBottom: 14 }}>
         <h3>Confirm sensitive actions</h3>
-        <p className="muted">Create, rotate and revoke actions need your password{security?.two_factor_enabled !== false ? ' and authenticator code' : ''}. Unlock lasts 5 minutes.</p>
+        <p className="muted">Create, rotate and revoke actions need your password{security?.two_factor_enabled !== false ? ' and authenticator code' : ''}. Unlock lasts 10 minutes.</p>
         <div className="row">
           <div style={{ flex: '1 1 180px' }}><label>Password</label><input type="password" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} /></div>
           {security?.two_factor_enabled !== false ? (
@@ -470,7 +470,14 @@ export default function AdminPanel() {
       {tab === 'domains' ? (
         <>
           <div className="card" style={{ marginBottom: 14 }}>
-            <h3>Add custom domain</h3>
+            <h3>Platform domains</h3>
+            <p className="muted">Shared Nexuzy PMS Cloud domains — available platform-wide and not assigned to an individual hotel.</p>
+            <div className="grid">
+              <div className="item"><strong>Staff / Admin portal</strong><div><a href="https://cloudpms.devilone.in" target="_blank" rel="noreferrer">cloudpms.devilone.in</a></div></div>
+              <div className="item"><strong>Cloud API</strong><div><a href="https://apipms.devilone.in" target="_blank" rel="noreferrer">apipms.devilone.in</a></div></div>
+              <div className="item"><strong>Guest portal</strong><div><a href="https://guest.devilone.in" target="_blank" rel="noreferrer">guest.devilone.in</a></div></div>
+            </div>
+            <h3 style={{ marginTop: 20 }}>Add custom domain</h3>
             <div className="row">
               <div style={{ flex: '1 1 200px' }}>
                 <label>Hotel connection</label>
