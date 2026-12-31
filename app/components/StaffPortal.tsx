@@ -120,7 +120,8 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
     const targets = only ? [only] : rooms.filter(room => room.portal_url && room.qr_status === 'active');
     const popup = window.open('', '_blank');
     if (!popup) { setError('Allow pop-ups to print Room QR posters.'); return; }
-    const hotelName = escapeHtml(data.hotel?.name || data.hotel_name || data.property_name || 'Hotel Guest Services');\n    const hotelLogo = data.hotel?.logo_data_url ? escapeHtml(data.hotel.logo_data_url) : '';
+    const hotelName = escapeHtml(data.hotel?.name || data.hotel_name || data.property_name || 'Hotel Guest Services');
+    const hotelLogo = data.hotel?.logo_data_url ? escapeHtml(data.hotel.logo_data_url) : '';
     const pages = targets.map(room => {
       const image = qrImages[String(room.room_id || room.id)];
       if (!image) return '';
