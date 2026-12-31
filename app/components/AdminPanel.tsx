@@ -6,6 +6,7 @@ interface ConnectionRow {
   id: string;
   name: string;
   hotelCode?: string;
+  staffCode?: string;
   status: string;
   createdAt: string;
   enrollment: { expiresAt: string; usedAt?: string | null };
@@ -419,7 +420,7 @@ export default function AdminPanel() {
             <h3>Create hotel connection</h3>
             <div className="row">
               <div style={{ flex: '2 1 240px' }}><label>Hotel name</label><input value={newName} onChange={(e) => setNewName(e.target.value)} /></div>
-              <div style={{ flex: '1 1 160px' }}><label>Hotel code</label><input value={newCode} onChange={(e) => setNewCode(e.target.value)} /></div>
+              <div style={{ flex: '1 1 160px' }}><label>Optional internal hotel code</label><input value={newCode} onChange={(e) => setNewCode(e.target.value)} /></div>
               <button type="button" className="primary" style={{ marginTop: 18 }} disabled={busy} onClick={() => adminAction('/api/admin/connections', 'POST', { name: newName, hotel_code: newCode })}>Create connection</button>
             </div>
             <p className="muted">A one-time enrollment secret is generated. Copy it into Nexuzy PMS → Settings → Nexuzy PMS Cloud, then approve this connection.</p>
@@ -431,7 +432,8 @@ export default function AdminPanel() {
                   <h3>{connection.name}</h3>
                   <span className={`badge ${connection.status}`}>{connection.status}</span>
                 </div>
-                <div className="mono">{connection.id}</div>
+                <div className="item"><strong>Staff Login ID: <span className="mono">{connection.staffCode || 'Generating...'}</span></strong><div className="muted">Staff sign in with this six-digit ID and their existing PMS credentials.</div></div>
+                <div className="mono">Internal connection: {connection.id}</div>
                 <div className="muted">Health: {connection.health?.online ? 'online' : 'offline'} · last heartbeat {connection.health?.last_heartbeat || 'never'}</div>
                 <div className="muted">Enrollment: {connection.enrollment.usedAt ? `used ${connection.enrollment.usedAt}` : `unused until ${connection.enrollment.expiresAt}`}</div>
                 <div className="muted">Guest URL: {connection.guest_base_url}</div>
