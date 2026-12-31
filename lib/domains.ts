@@ -17,7 +17,10 @@ export function baseHosts(): string[] {
     ...configured,
     'cloudpms.nexuzy.in',
     'apipms.nexuzy.in',
-    'guest.nexuzy.in'
+    'guest.nexuzy.in',
+    'cloudpms.devilone.in',
+    'apipms.devilone.in',
+    'guest.devilone.in'
   ])];
 }
 
@@ -101,12 +104,26 @@ export async function addDomain(
 
 export type DnsResolver = (name: string, type: string) => Promise<string[]>;
 
+function normalizeDnsName(value: string): string {
+  return String(value || '').trim().replace(/^"|"$/g, '').replace(/\.$/, '').toLowerCase();
+}
+
 async function dohResolver(name: string, type: string): Promise<string[]> {
-  const url = `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${encodeURIComponent(type)}`;
-  const res = await fetch(url, { headers: { accept: 'application/dns-json' }, cache: 'no-store' });
-  if (!res.ok) return [];
-  const data = await res.json() as { Answer?: Array<{ data: string }> };
-  return (data.Answer || []).map((item) => String(item.data || '').replace(/\.$/, ''));
+  const query = new URLSearchParams({ name, type });
+  const providers = [
+    { url: `https://cloudflare-dns.com/dns-query?${query}`, headers: { accept: 'application/dns-json' } },
+    { url: `https://dns.google/resolve?${query}`, headers: { accept: 'application/json' } }
+  ];
+  for (const provider of providers) {
+    try {
+      const res = await fetch(provider.url, { headers: provider.headers, cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json() as { Answer?: Array<{ data?: string }> };
+      const answers = (data.Answer || []).map((item) => String(item.data || '').trim()).filter(Boolean);
+      if (answers.length) return answers;
+    } catch { /* try the next public DNS resolver */ }
+  }
+  return [];
 }
 
 async function registerWithVercel(hostname: string): Promise<{ configured: boolean; records?: Array<{ type: string; name: string; value: string }>; error?: string }> {
@@ -142,17 +159,21 @@ export async function verifyDomain(
   const resolver = options.resolver || dohResolver;
   const txtName = `_nexuzy-verify.${record.hostname}`;
   const txtValues = await resolver(txtName, 'TXT').catch(() => [] as string[]);
-  const txtOk = txtValues.some((value) => value.includes(`nexuzy-verify=${record.verificationToken}`));
+  const expectedTxt = `nexuzy-verify=${record.verificationToken}`;
+  const txtOk = txtValues.some((value) => normalizeDnsName(value).includes(expectedTxt));
   const cnameValues = await resolver(record.hostname, 'CNAME').catch(() => [] as string[]);
-  const target = vercelTarget().toLowerCase();
-  const cnameOk = cnameValues.some((value) => value.toLowerCase().replace(/\.$/, '') === target);
+  const target = normalizeDnsName(vercelTarget());
+  const cnameOk = cnameValues.some((value) => normalizeDnsName(value) === target);
   const vercel = await registerWithVercel(record.hostname);
   record.vercelConfigured = vercel.configured;
   record.lastError = vercel.error || undefined;
   record.updatedAt = new Date().toISOString();
   if (!txtOk || !cnameOk) {
     record.status = 'pending_dns';
-    record.lastError = record.lastError || `DNS is not ready. Add TXT ${txtName} and CNAME ${record.hostname} -> ${target}.`;
+    const problems: string[] = [];
+    if (!txtOk) problems.push(`TXT ${txtName} is missing or does not match the current verification token${txtValues.length ? ` (found: ${txtValues.join(', ')})` : ''}`);
+    if (!cnameOk) problems.push(`CNAME ${record.hostname} does not resolve to ${target}${cnameValues.length ? ` (found: ${cnameValues.join(', ')})` : ''}`);
+    record.lastError = record.lastError || `DNS verification incomplete: ${problems.join('; ')}. Adding a domain in Vercel does not create public DNS records at your DNS provider.`;
     await writeJson(store, `${PREFIX}domain:${record.hostname}`, record, 400 * 24 * 3600);
     await audit(store, { actor: admin.email, action: 'domain.verify', target: record.hostname, details: { verified: false } });
     return record;
@@ -222,7 +243,7 @@ export async function guestBaseUrlForConnection(store: KeyValueStore, connection
     .filter((item) => item.type === 'guest' && item.status === 'active')
     .sort((a, b) => String(a.activatedAt || '').localeCompare(String(b.activatedAt || '')));
   if (domains.length) return `https://${domains[0].hostname}`;
-  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.nexuzy.in').replace(/\/+$/, '');
+  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.devilone.in').replace(/\/+$/, '');
   return `${base}/g/${connectionId}`;
 }
 
@@ -241,13 +262,13 @@ export async function domainHealth(hostname: string, options: { resolver?: DnsRe
   hostname: string;
   dns_ok: boolean;
   cname: string[];
+  txt: string[];
 }> {
   const resolver = options.resolver || dohResolver;
-  const cname = await resolver(hostname, 'CNAME').catch(() => [] as string[]);
-  const target = vercelTarget().toLowerCase();
-  return {
-    hostname,
-    dns_ok: cname.some((value) => value.toLowerCase().replace(/\.$/, '') === target),
-    cname
-  };
+  const [cname, txt] = await Promise.all([
+    resolver(hostname, 'CNAME').catch(() => [] as string[]),
+    resolver(`_nexuzy-verify.${hostname}`, 'TXT').catch(() => [] as string[])
+  ]);
+  const target = normalizeDnsName(vercelTarget());
+  return { hostname, dns_ok: cname.some((value) => normalizeDnsName(value) === target), cname, txt };
 }
