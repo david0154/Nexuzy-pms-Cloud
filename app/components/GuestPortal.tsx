@@ -40,6 +40,8 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   const [tab, setTab] = useState<(typeof TABS)[number]>('Home');
   const [busy, setBusy] = useState(false);
   const [menu, setMenu] = useState<Record<string, unknown> | null>(null);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [menuError, setMenuError] = useState('');
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
   const [requests, setRequests] = useState<Array<Record<string, unknown>>>([]);
   const [bill, setBill] = useState<Record<string, unknown> | null>(null);
@@ -138,22 +140,31 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
 
   const loadData = useCallback(async () => {
     if (!token || stage !== 'active') return;
-    try {
-      const [menuData, ordersData, requestsData, billData, reviewData] = await Promise.all([
-        guestFetch('menu').catch(() => null),
-        guestFetch('orders').catch(() => null),
-        guestFetch('requests').catch(() => null),
-        guestFetch('bill').catch(() => null),
-        guestFetch('review').catch(() => null)
-      ]);
-      if (menuData) setMenu(menuData);
-      if (ordersData && Array.isArray(ordersData.orders)) setOrders(ordersData.orders as Array<Record<string, unknown>>);
-      if (requestsData && Array.isArray(requestsData.requests)) setRequests(requestsData.requests as Array<Record<string, unknown>>);
-      if (billData) setBill(billData);
-      if (reviewData) setReview(reviewData);
-    } catch {
-      // The error path already changes the session state when the stay ended.
-    }
+    setMenuLoading(true);
+    setMenuError('');
+    const menuRequest = guestFetch('menu')
+      .then((data) => {
+        if (data.success === false) throw new Error(String(data.error || 'The hotel menu is currently unavailable.'));
+        setMenu(data);
+        setMenuError('');
+      })
+      .catch((err) => {
+        setMenu(null);
+        setMenuError(err instanceof Error ? err.message : 'Could not load the hotel menu. Check your connection and try again.');
+      })
+      .finally(() => setMenuLoading(false));
+
+    const [ordersData, requestsData, billData, reviewData] = await Promise.all([
+      guestFetch('orders').catch(() => null),
+      guestFetch('requests').catch(() => null),
+      guestFetch('bill').catch(() => null),
+      guestFetch('review').catch(() => null)
+    ]);
+    if (ordersData && Array.isArray(ordersData.orders)) setOrders(ordersData.orders as Array<Record<string, unknown>>);
+    if (requestsData && Array.isArray(requestsData.requests)) setRequests(requestsData.requests as Array<Record<string, unknown>>);
+    if (billData) setBill(billData);
+    if (reviewData) setReview(reviewData);
+    await menuRequest;
   }, [guestFetch, stage, token]);
 
   useEffect(() => {
@@ -313,7 +324,22 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
       {tab === 'Menu' && (
         <div className="card list">
           <h3>Restaurant &amp; room service</h3>
-          {menuItems.length === 0 ? <p className="muted">The menu is not available right now. Call reception for help.</p> : null}
+          {menuLoading && menuItems.length === 0 ? <p className="muted" role="status">Loading the hotel menu…</p> : null}
+          {menuError ? (
+            <div className="item" role="alert">
+              <p className="muted">Could not load the menu: {menuError}</p>
+              <button type="button" onClick={() => void loadData()} disabled={menuLoading}>
+                {menuLoading ? 'Retrying…' : 'Retry menu'}
+              </button>
+              <p className="muted">If this continues, ask reception to check the hotel’s restaurant ordering and menu settings.</p>
+            </div>
+          ) : null}
+          {!menuLoading && !menuError && menuItems.length === 0 ? (
+            <div className="item">
+              <p className="muted">No menu items are currently available. Please ask reception to publish available items in the hotel PMS menu.</p>
+              <button type="button" onClick={() => void loadData()} disabled={menuLoading}>Refresh menu</button>
+            </div>
+          ) : null}
           {menuItems.map((item) => {
             const id = String(item.id || '');
             const qty = cart[id] || 0;
