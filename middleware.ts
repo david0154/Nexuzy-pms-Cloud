@@ -10,7 +10,10 @@ function baseHosts(): string[] {
     ...configured,
     'cloudpms.nexuzy.in',
     'apipms.nexuzy.in',
-    'guest.nexuzy.in'
+    'guest.nexuzy.in',
+    'cloudpms.devilone.in',
+    'apipms.devilone.in',
+    'guest.devilone.in'
   ])];
 }
 
