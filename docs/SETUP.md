@@ -52,7 +52,7 @@ The cloud needs only this **one** admin account. Hotel staff do not get cloud ac
 
 Remote staff open the staff portal (`http://127.0.0.1:3000/staff` or your staff domain) and enter:
 
-- Hotel connection ID
+- Six-digit Staff Login ID
 - Their own **Nexuzy PMS username and password**
 
 No separate cloud username or password is needed. Permissions still come from the hotel PMS.
@@ -85,10 +85,10 @@ No Redis or Upstash is needed for a normal single-server setup. Upstash/Vercel K
 
 ## 7. Custom domains (optional)
 
-1. In Cloud Admin → **Custom domains**, add a guest or staff domain for the hotel connection.
-2. Add the CNAME and TXT records shown at the hotel DNS provider.
-3. Click **Verify DNS**, then **Activate**.
-4. New Room QR codes use the guest domain after the next PMS heartbeat.
+1. The shared Nexuzy platform hosts (`cloudpms.devilone.in`, `apipms.devilone.in` and `guest.devilone.in`) are configured once in Vercel and your DNS provider. They are base hosts and must **not** be added as hotel custom domains or verified separately for staff and guest routes.
+2. Staff use `https://cloudpms.devilone.in/staff` and the hotel's six-digit Staff Login ID.
+3. Guest Room QR traffic uses `https://guest.devilone.in` as the shared guest base URL.
+4. Use **Custom domains** only when an individual hotel wants to use its own domain. Those hotel-owned domains require both the exact CNAME target shown by Vercel and the Nexuzy TXT ownership record.
 
 Cloud never changes DNS by itself.
 
@@ -131,7 +131,7 @@ Normal start needs no environment variables. For advanced use, copy `.env.exampl
 | `CLOUD_DATA_DIR` | Optional (set to `/var/data` on Render disk) | Folder for built-in control storage; default `.cloud-data`. This is a folder path, not a secret |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Vercel, Render free, or multi-server | Shared storage for cloud control data only; no hotel data is stored |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Vercel KV alternative | Shared storage for cloud control data only |
-| `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS` | Public deployment | Public addresses and host allow-list |
+| `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS` | Public deployment | Set `CLOUD_GUEST_BASE=https://guest.devilone.in`; public base hosts are platform domains, not hotel custom domains |
 | `CLOUD_SIGNING_PEPPER` | Optional | Override automatic key; must match on multiple servers |
 | `CLOUD_ADMIN_EMAIL`, `CLOUD_ADMIN_PASSWORD_HASH`, `CLOUD_ADMIN_TOTP_SECRET` | Advanced / legacy | Optional env-managed admin. Not needed for browser setup |
 | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `CLOUD_CNAME_TARGET` | Optional | Automatic Vercel custom domain registration |
