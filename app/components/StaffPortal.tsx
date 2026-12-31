@@ -17,7 +17,7 @@ const TABS = [
 const obj = (v: unknown): Row => v && typeof v === 'object' ? v as Row : {};
 const arr = (v: unknown): Row[] => Array.isArray(v) ? v.filter(x => x && typeof x === 'object') as Row[] : [];
 const text = (v: unknown, fallback = '—') => v === null || v === undefined || v === '' ? fallback : String(v);
-const title = (v: string) => v.replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase());
+const title = (v: string) => v.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const HIDDEN = new Set(['id','property_id','guest_id','room_id','room_type_id','assigned_room_id','tax_snapshot','internal_notes','version','created_by','updated_by','qr_token']);
 
 function Records({ rows, empty }: { rows: Row[]; empty: string }) {
