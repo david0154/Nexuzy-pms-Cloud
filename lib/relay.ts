@@ -23,7 +23,8 @@ const STAFF_ALLOWED_PREFIXES = [
   '/api/v1/housekeeping',
   '/api/v1/maintenance',
   '/api/v1/guest-requests',
-  '/api/v1/guest'
+  '/api/v1/guest',
+  '/api/v1/room-qr'
 ];
 
 const BLOCKED_PATHS = [
