@@ -53,7 +53,20 @@ th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line
 .hero p { color: var(--muted); margin: 4px 0; }
 .guest-shell { max-width: 620px; margin: 0 auto; padding: 12px 14px 44px; }
 .guest-banner { border-radius: 16px; padding: 18px; border: 1px solid var(--line); background: linear-gradient(135deg, var(--primary, #0f766e), #06202b 70%); }
-.guest-banner h1 { margin: 8px 0 2px; font-size: 24px; }
-.guest-logo { height: 58px; max-width: 180px; object-fit: contain; background: rgba(255,255,255,0.92); border-radius: 10px; padding: 5px 8px; }
+.guest-banner { position: relative; overflow: hidden; box-shadow: 0 14px 34px rgba(0,0,0,0.18); }
+.guest-banner::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, rgba(255,255,255,0.08), transparent 48%); }
+.guest-brand-row { position: relative; z-index: 1; display: flex; align-items: center; gap: 15px; min-width: 0; }
+.guest-logo-frame { flex: 0 0 82px; width: 82px; height: 82px; display: grid; place-items: center; overflow: hidden; border-radius: 18px; padding: 7px; background: rgba(255,255,255,0.96); border: 1px solid rgba(255,255,255,0.58); box-shadow: 0 8px 22px rgba(0,0,0,0.16); }
+.guest-logo { display: block; width: 100%; height: 100%; max-width: 100%; object-fit: contain; border-radius: 10px; }
+.guest-logo-fallback { width: 100%; height: 100%; display: grid; place-items: center; border-radius: 12px; background: #e8f3f1; color: var(--primary, #0f766e); font-size: 34px; font-weight: 800; }
+.guest-brand-copy { min-width: 0; }
+.guest-brand-copy h1 { margin: 0; font-size: clamp(20px, 5vw, 27px); line-height: 1.15; overflow-wrap: anywhere; }
+.guest-tagline { margin: 6px 0 0; color: #e6f6f8; font-size: 13px; line-height: 1.4; }
+.guest-room-meta { margin: 10px 0 0; color: #d4edf1; font-size: 12px; }
+.guest-room-meta span { padding: 0 4px; opacity: 0.75; }
+@media (max-width: 420px) {
+  .guest-brand-row { gap: 11px; }
+  .guest-logo-frame { flex-basis: 68px; width: 68px; height: 68px; border-radius: 15px; }
+}
 .footer-brand { text-align: center; color: var(--muted); font-size: 12px; padding: 18px 0; }
 .footer-brand img { height: 26px; vertical-align: middle; margin-right: 6px; }
