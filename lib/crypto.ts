@@ -5,9 +5,32 @@ import { getDataDir } from './store.ts';
 
 let fallbackPepper: string | null = null;
 
+function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY ||
+    process.env.CF_PAGES
+  );
+}
+
+export function signingPepperStatus(): {
+  available: boolean;
+  mode: 'environment' | 'local_file' | 'missing';
+} {
+  if (process.env.CLOUD_SIGNING_PEPPER) return { available: true, mode: 'environment' };
+  if (isServerlessRuntime()) return { available: false, mode: 'missing' };
+  return { available: true, mode: 'local_file' };
+}
+
 function signingPepper(): string {
   const fromEnv = process.env.CLOUD_SIGNING_PEPPER;
   if (fromEnv) return fromEnv;
+  if (isServerlessRuntime()) {
+    throw new Error(
+      'CLOUD_SIGNING_PEPPER is required in serverless deployments. Set the same stable value for every Cloud API instance.'
+    );
+  }
   if (fallbackPepper) return fallbackPepper;
   try {
     const dir = getDataDir();
@@ -21,12 +44,12 @@ function signingPepper(): string {
       }
     }
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(file, generated, { encoding: 'utf8', mode: 0o600 });
+    fs.writeFileSync(file, generated, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     fallbackPepper = generated;
     return generated;
-  } catch {
-    fallbackPepper = crypto.randomBytes(32).toString('hex');
-    return fallbackPepper;
+  } catch (err) {
+    // A local server must never silently switch signing keys between processes.
+    throw new Error('Unable to read or create the persistent local Cloud signing key.', { cause: err });
   }
 }
 
