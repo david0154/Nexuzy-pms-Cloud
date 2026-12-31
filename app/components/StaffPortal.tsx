@@ -48,7 +48,8 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
   const [unread,setUnread]=useState(0);
   const [notice,setNotice]=useState('');
   const [filter,setFilter]=useState('');
-  const [selected,setSelected]=useState<string[]>([]);\n  const [qrImages,setQrImages]=useState<Record<string,string>>({});
+  const [selected,setSelected]=useState<string[]>([]);
+  const [qrImages,setQrImages]=useState<Record<string,string>>({});
   const [taskRoom,setTaskRoom]=useState('');
   const [taskTitle,setTaskTitle]=useState('');
   const [taskNotes,setTaskNotes]=useState('');
