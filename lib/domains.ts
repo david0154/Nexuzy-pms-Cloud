@@ -19,8 +19,7 @@ export function baseHosts(): string[] {
     'apipms.nexuzy.in',
     'guest.nexuzy.in',
     'cloudpms.devilone.in',
-    'apipms.devilone.in',
-    'guest.devilone.in'
+    'apipms.devilone.in'
   ])];
 }
 
@@ -173,7 +172,7 @@ export async function verifyDomain(
     const problems: string[] = [];
     if (!txtOk) problems.push(`TXT ${txtName} is missing or does not match the current verification token${txtValues.length ? ` (found: ${txtValues.join(', ')})` : ''}`);
     if (!cnameOk) problems.push(`CNAME ${record.hostname} does not resolve to ${target}${cnameValues.length ? ` (found: ${cnameValues.join(', ')})` : ''}`);
-    record.lastError = record.lastError || `DNS verification incomplete: ${problems.join('; ')}. Adding a domain in Vercel does not create public DNS records at your DNS provider.`;
+    record.lastError = [record.lastError, `DNS verification incomplete: ${problems.join('; ')}. Adding a domain in Vercel does not create public DNS records at your DNS provider.`].filter(Boolean).join(' | ');
     await writeJson(store, `${PREFIX}domain:${record.hostname}`, record, 400 * 24 * 3600);
     await audit(store, { actor: admin.email, action: 'domain.verify', target: record.hostname, details: { verified: false } });
     return record;
@@ -243,7 +242,7 @@ export async function guestBaseUrlForConnection(store: KeyValueStore, connection
     .filter((item) => item.type === 'guest' && item.status === 'active')
     .sort((a, b) => String(a.activatedAt || '').localeCompare(String(b.activatedAt || '')));
   if (domains.length) return `https://${domains[0].hostname}`;
-  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.devilone.in').replace(/\/+$/, '');
+  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.nexuzy.in').replace(/\/+$/, '');
   return `${base}/g/${connectionId}`;
 }
 
