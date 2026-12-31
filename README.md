@@ -13,9 +13,9 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Nexuzy%20PMS-v1.4.6-0f766e?style=for-the-badge" alt="Nexuzy PMS v1.4.6">
-  <img src="https://img.shields.io/badge/Cloud-v1.1.0-c6a15b?style=for-the-badge" alt="Nexuzy PMS Cloud v1.1.0">
+  <img src="https://img.shields.io/badge/Cloud-v1.1.1-c6a15b?style=for-the-badge" alt="Nexuzy PMS Cloud v1.1.1">
   <img src="https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15">
-  <img src="https://img.shields.io/badge/Node.js-%3E%3D20.6-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20.6 or newer">
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D20.9-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20.9 or newer">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT License"></a>
 </p>
 
@@ -30,9 +30,11 @@
 
 ---
 
-## Easy setup — no Redis and no env secrets
+## Easy setup on your computer or VPS — no Redis and no env secrets
 
-You only need **Node.js 20.6 or newer**. The cloud creates its own local storage and signing key in `.cloud-data/` on first run.
+You only need **Node.js 20.9 or newer**. The cloud creates its own small control file and signing key in `.cloud-data/` on first run.
+
+**Cloud does not store hotel business data.** Rooms, bookings, guests, bills, menus, staff and settings stay in the hotel's Nexuzy PMS database. Cloud only relays live requests between the browser and the hotel PMS. It saves only the minimum control data needed to run the relay: the one cloud admin account, hotel connection pairing, device credentials, sessions, audit history and short-lived relay requests/responses with expiry.
 
 ### Windows
 
@@ -61,8 +63,8 @@ Staff do **not** need a cloud account. Give them the staff portal link (`/staff`
 
 | Item | Needed? | Notes |
 | --- | --- | --- |
-| Node.js 20.6+ | Yes | Only for the computer or server that runs cloud |
-| Upstash / Redis / Vercel KV | No (normal single-server setup) | Optional for Vercel serverless or multi-server deployments |
+| Node.js 20.9+ | Yes | Only for the computer or server that runs cloud |
+| Upstash / Redis / Vercel KV | No (normal single-server setup) | Required for Vercel serverless, Render free instances without a disk, or multiple cloud instances |
 | Admin TOTP env secret | No | Add 2FA from the admin panel QR screen |
 | `CLOUD_ADMIN_*` env variables | No | Create the admin in the browser on first run |
 | `CLOUD_SIGNING_PEPPER` env variable | No | Created automatically in `.cloud-data/pepper` |
@@ -77,12 +79,43 @@ Staff do **not** need a cloud account. Give them the staff portal link (`/staff`
 - Guest portal: `http://127.0.0.1:3000/g/<hotelConnectionId>/<room>?t=<roomQrToken>`
 - Health check: `http://127.0.0.1:3000/api/health`
 
-## Storage
+## How cloud connects to PMS (no database copy)
 
-- **Built-in file storage (default):** saves admin account and cloud state in `.cloud-data/store.json`. Good for a normal computer, VPS or single cloud server. Do not delete `.cloud-data/`; it also holds the automatic signing key.
-- **Optional Upstash / Vercel KV:** only needed for Vercel serverless or multiple cloud instances. Set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+Cloud never opens a connection into the hotel PMS and never copies the PMS database. The hotel PMS agent starts every outbound signed HTTPS connection to cloud, then polls for remote staff and guest requests. Cloud passes each request to the PMS, and the PMS answers from its own SQLite database. Cloud forwards the answer and deletes the temporary request/response after its short expiry.
 
-Vercel serverless does not keep local files between instances. If you deploy on Vercel, connect Upstash/Vercel KV and create the admin account there. No other manual secret is needed.
+Pairing steps:
+
+1. In Cloud Admin → **Connections**, create a hotel connection and copy its connection ID and one-time enrollment secret.
+2. In the hotel PMS → **Settings → Nexuzy PMS Cloud**, enter the Cloud API domain, connection ID and one-time secret.
+3. Turn on **Enable cloud connection** and only the switches the hotel needs: **Remote staff access** or **Internet Room QR**. Each switch is independent.
+4. Save and click **Connect**. The PMS connects outward; no router port forwarding is needed.
+
+## Storage — control data only
+
+Cloud has no hotel business database. It only needs a small store for its own control data:
+
+- **Built-in file storage (default):** saves control data in `.cloud-data/store.json` and the automatic signing key in `.cloud-data/pepper`. Good for a normal computer, VPS or single Render service with a persistent disk. Do not delete `.cloud-data/`.
+- **Shared store (Upstash Redis / Vercel KV):** needed when the filesystem is temporary or shared by multiple instances, such as Vercel serverless or a Render free web service. Set `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`, or `KV_REST_API_URL` + `KV_REST_API_TOKEN`, and set the same `CLOUD_SIGNING_PEPPER` on every instance.
+
+The cloud still stores no rooms, bookings, guests, bills or hotel settings in either mode.
+
+## Deploy on Vercel or Render
+
+### Render (single service with persistent disk)
+
+Use the included `render.yaml` Blueprint. It creates a web service with a 1 GB persistent disk mounted at `/var/data`, sets `CLOUD_DATA_DIR=/var/data` and checks `/api/health`. No Redis, no Upstash and no signing secret are needed for this single service. A Render **free** web service has a temporary filesystem; use a persistent disk or add Upstash/Vercel KV instead.
+
+### Vercel (serverless)
+
+Vercel does not keep local files between function instances. The cloud must keep its control data in a shared store:
+
+1. Import the repository in Vercel and set Root Directory to `cloud` (main repo) or the repository root (standalone cloud repo).
+2. Connect Upstash Redis or Vercel KV. Vercel adds `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` or `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
+3. Add a long random `CLOUD_SIGNING_PEPPER` so every instance uses the same signing key.
+4. Add public base addresses if needed: `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS`.
+5. Deploy, open `/api/health` and confirm `storage_mode: "upstash"`, `storage_persistent: true` and `hotel_data_stored: false`. Then open `/admin` and create the admin account.
+
+If Vercel has no shared store, `/api/health` returns `status: "degraded"` with a warning. The cloud detects this and does not pretend local files are permanent.
 
 ## Optional environment variables
 
@@ -110,7 +143,7 @@ Normal local setup needs none of these. Add them only when needed.
 
 ## What it does not do
 
-- No permanent hotel business database. Hotel data stays in local SQLite.
+- No permanent hotel business database. Hotel data stays in local SQLite and is relayed live only.
 - No independent room allocation, booking confirmation or billing.
 - No public exposure of the hotel PMS.
 - No mandatory cloud connection: the native PMS works fully offline.

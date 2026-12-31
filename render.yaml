@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: nexuzy-pms-cloud
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -H 0.0.0.0 -p $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.9.0
+      - key: CLOUD_DATA_DIR
+        value: /var/data
+    disk:
+      name: nexuzy-cloud-data
+      mountPath: /var/data
+      sizeGB: 1

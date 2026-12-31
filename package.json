@@ -1,6 +1,6 @@
 {
   "name": "nexuzy-pms-cloud",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "type": "module",
   "description": "Nexuzy PMS Cloud — optional communication infrastructure for Nexuzy PMS (Developed by Nexuzy Lab)",
@@ -20,7 +20,11 @@
     "easy": "node scripts/start-easy.mjs"
   },
   "engines": {
-    "node": ">=20.6"
+    "node": ">=20.9.0"
+  },
+  "overrides": {
+    "postcss": "8.5.35",
+    "sharp": "0.35.6"
   },
   "dependencies": {
     "next": "^15.5.31",

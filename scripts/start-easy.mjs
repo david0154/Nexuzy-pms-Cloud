@@ -39,8 +39,8 @@ function openBrowser(target) {
 }
 
 const [major, minor] = process.versions.node.split('.').map(Number);
-if (major < 20 || (major === 20 && minor < 6)) {
-  console.error('Node.js 20.6 or newer is required. Install it from https://nodejs.org and run this again.');
+if (major < 20 || (major === 20 && minor < 9)) {
+  console.error('Node.js 20.9 or newer is required. Install it from https://nodejs.org and run this again.');
   process.exit(1);
 }
 

@@ -1,13 +1,13 @@
 # Nexuzy PMS Cloud — Easy Setup Guide
 
-For **Nexuzy PMS v1.4.6** · Cloud version **1.1.0** · Developed by **Nexuzy Lab**
+For **Nexuzy PMS v1.4.6** · Cloud version **1.1.1** · Developed by **Nexuzy Lab**
 
 This guide is for non-technical users. Normal setup needs no Redis, no Upstash, no TOTP env secret and no `.env` file.
 
 ## 1. What you need
 
 - A Windows, Mac or Linux computer (or server/VPS).
-- **Node.js 20.6 or newer** from https://nodejs.org.
+- **Node.js 20.9 or newer** from https://nodejs.org.
 - That is all for normal setup.
 
 Cloud is optional. The native PMS, hotel LAN and local Room QR continue to work when cloud is off.
@@ -59,14 +59,16 @@ No separate cloud username or password is needed. Permissions still come from th
 
 ## 5. Where cloud saves data
 
-Cloud creates a `.cloud-data` folder automatically beside the app:
+**Cloud stores no hotel business data.** Rooms, bookings, guests, bills, menus, staff and settings stay in the hotel PMS SQLite database. Cloud only relays live requests through its signed outbound connection and keeps short-lived copies in memory or the shared store.
 
-- `.cloud-data/store.json` — admin account and cloud state.
+Cloud creates a `.cloud-data` folder automatically beside the app for its own small control data:
+
+- `.cloud-data/store.json` — one cloud admin account, hotel connection pairing, device credentials, sessions, audit history and short-lived relay requests.
 - `.cloud-data/pepper` — automatic signing key.
 
 Do not delete this folder. Back it up if you move cloud to another computer.
 
-No Redis or Upstash is needed for a normal single-server setup. Optional Upstash/Vercel KV is only for Vercel serverless or multi-server deployments.
+No Redis or Upstash is needed for a normal single-server setup. Upstash/Vercel KV is needed only when local files are temporary or shared by several instances, such as Vercel serverless or a Render free instance.
 
 ## 6. Connect a hotel PMS
 
@@ -90,18 +92,34 @@ No Redis or Upstash is needed for a normal single-server setup. Optional Upstash
 
 Cloud never changes DNS by itself.
 
-## 8. Deploy on Vercel (optional)
+## 8. Deploy on Render or Vercel (optional)
 
-Vercel serverless does not keep local files between instances. For Vercel:
+### Render — easiest cloud deploy
+
+Use the included `render.yaml` Blueprint in the cloud folder. It creates one Node web service with a 1 GB persistent disk at `/var/data`, sets `CLOUD_DATA_DIR=/var/data` and uses `/api/health` as the health check.
+
+1. Push the cloud repository (or the main repository with root directory `cloud`) to GitHub.
+2. In Render, choose **New → Blueprint** and select the repository.
+3. Apply the Blueprint. No Redis, no Upstash and no signing secret are needed for this single service.
+4. Open `https://<your-service>.onrender.com/api/health` and confirm `storage_mode: "file"`, `storage_persistent: true` and `hotel_data_stored: false`.
+5. Open `/admin`, create the one admin account and scan the 2FA QR code.
+
+A Render **free** web service has a temporary filesystem. Use a paid persistent disk as in the Blueprint, or connect Upstash/Vercel KV and set `CLOUD_SIGNING_PEPPER`.
+
+### Vercel — serverless needs shared cloud control storage
+
+Vercel does not keep local files between instances. The cloud still stores no hotel data, but it must keep its small control state (admin account, connection records, sessions, relay requests) in a shared store:
 
 1. Import the cloud repository in Vercel.
 2. Set **Root Directory** to the repository root (standalone cloud repo) or `cloud` (main repo).
 3. Connect Upstash Redis or Vercel KV in the Vercel project. Vercel adds the env variables automatically.
-4. Add public base domains if needed (`CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS`).
-5. Deploy, open `https://<cloud-host>/admin`, create the admin account in the browser and scan the 2FA QR code.
-6. Open `https://<cloud-host>/api/health`. A healthy response shows `"status": "healthy"` and `"version": "1.1.0"`.
+4. Set a long random `CLOUD_SIGNING_PEPPER` so every serverless instance uses the same signing key.
+5. Add public base domains if needed (`CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS`).
+6. Deploy, open `https://<cloud-host>/api/health` and confirm `storage_mode: "upstash"`, `storage_persistent: true` and `hotel_data_stored: false`. Then open `/admin`, create the admin account and scan the 2FA QR code.
 
-If you use more than one server instance, set the same `CLOUD_SIGNING_PEPPER` on every instance. For a single normal server or VPS, cloud creates the key automatically.
+Without Upstash/Vercel KV, `/api/health` shows `status: "degraded"` and a warning. Do not create the admin account on a degraded Vercel deployment because the account will disappear when the instance restarts.
+
+If you use more than one server instance, set the same `CLOUD_SIGNING_PEPPER` on every instance. For a single normal server, VPS or Render service with a disk, cloud creates the key automatically.
 
 ## 9. Optional environment variables
 
@@ -110,9 +128,9 @@ Normal start needs no environment variables. For advanced use, copy `.env.exampl
 | Variable | When needed | Purpose |
 | --- | --- | --- |
 | `PORT` | Optional | Local port for `npm run easy`; default `3000` |
-| `CLOUD_DATA_DIR` | Optional | Folder for built-in storage; default `.cloud-data` |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Vercel or multi-server | Shared storage |
-| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Vercel KV alternative | Shared storage |
+| `CLOUD_DATA_DIR` | Optional (set to `/var/data` on Render disk) | Folder for built-in control storage; default `.cloud-data`. This is a folder path, not a secret |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Vercel, Render free, or multi-server | Shared storage for cloud control data only; no hotel data is stored |
+| `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Vercel KV alternative | Shared storage for cloud control data only |
 | `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS` | Public deployment | Public addresses and host allow-list |
 | `CLOUD_SIGNING_PEPPER` | Optional | Override automatic key; must match on multiple servers |
 | `CLOUD_ADMIN_EMAIL`, `CLOUD_ADMIN_PASSWORD_HASH`, `CLOUD_ADMIN_TOTP_SECRET` | Advanced / legacy | Optional env-managed admin. Not needed for browser setup |
@@ -141,12 +159,12 @@ npm run build
 
 ## 12. Troubleshooting
 
-- **Node.js is not found:** install Node.js 20.6 or newer from https://nodejs.org, then run `start-cloud.bat` or `npm run easy` again.
+- **Node.js is not found:** install Node.js 20.9 or newer from https://nodejs.org, then run `start-cloud.bat` or `npm run easy` again.
 - **Browser does not open:** open `http://127.0.0.1:3000/admin` by hand.
 - **Port 3000 is in use:** set another port, for example `set PORT=3001` then `start-cloud.bat` on Windows, or `PORT=3001 npm run easy` on Mac/Linux.
 - **Wrong authenticator code:** check the phone clock is set to automatic time, then try the new 6-digit code.
 - **Native PMS cannot connect:** confirm the connection is approved, the connection ID and one-time secret match, the API address is correct and the clock is accurate.
-- **Vercel loses the admin account:** connect Upstash/Vercel KV and create the admin again.
+- **Vercel or Render free loses the admin account:** the filesystem is temporary. Connect Upstash/Vercel KV and set `CLOUD_SIGNING_PEPPER`, or use a Render persistent disk, then create the admin again.
 - **Old logo still shows:** hard-refresh the browser cache.
 
 ## 13. Disable or remove cloud

@@ -202,6 +202,35 @@ export class UpstashRestStore implements KeyValueStore {
 
 const GLOBAL_STORE_KEY = '__nexuzyPmsCloudStore';
 
+function isServerlessRuntime(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.NETLIFY ||
+    process.env.CF_PAGES
+  );
+}
+
+export interface StorageInfo {
+  mode: 'upstash' | 'file' | 'memory';
+  persistent: boolean;
+  warning: string;
+}
+
+export function storageInfo(): StorageInfo {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
+  if (url && token) return { mode: 'upstash', persistent: true, warning: '' };
+  if (process.env.CLOUD_STORE === 'memory' || isServerlessRuntime()) {
+    return {
+      mode: 'memory',
+      persistent: false,
+      warning: 'This serverless instance has no shared store. Add UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN) and set CLOUD_SIGNING_PEPPER. Otherwise the admin account and hotel connections disappear when the instance restarts.'
+    };
+  }
+  return { mode: 'file', persistent: true, warning: '' };
+}
+
 export function getStore(): KeyValueStore {
   const g = globalThis as unknown as Record<string, KeyValueStore | undefined>;
   if (g[GLOBAL_STORE_KEY]) return g[GLOBAL_STORE_KEY] as KeyValueStore;
@@ -209,7 +238,7 @@ export function getStore(): KeyValueStore {
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
   const store = url && token
     ? new UpstashRestStore(url, token)
-    : process.env.CLOUD_STORE === 'memory'
+    : storageInfo().mode === 'memory'
       ? new MemoryStore()
       : new FileStore();
   g[GLOBAL_STORE_KEY] = store;

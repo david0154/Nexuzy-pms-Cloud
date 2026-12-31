@@ -2,6 +2,17 @@
 
 All notable changes to **Nexuzy PMS Cloud** are recorded here.
 
+## [1.1.1] — 2026-12-31
+
+### Fixed — deployment clarity and dependencies
+
+- Clarified that cloud never stores hotel business data. Rooms, bookings, guests, bills and settings stay in the hotel PMS database and are relayed live. Cloud only keeps the minimum control data needed to run the relay (admin account, hotel connection pairing, device credentials, sessions, audit log and short-lived requests/responses).
+- Added a `render.yaml` Blueprint for Render with a persistent disk and `CLOUD_DATA_DIR=/var/data`. A single Render service with a disk needs no Redis, Upstash or signing secret.
+- Vercel serverless and Render free instances still need shared storage for cloud control data because their local files are temporary. Cloud now detects serverless runtimes, does not pretend local files are persistent, and `/api/health` shows `storage_mode`, `storage_persistent` and a clear warning.
+- Updated Node.js minimum to 20.9 or newer.
+- Updated transitive `postcss` to 8.5.35 and `sharp` to 0.35.6 to clear the reported dependency vulnerabilities.
+- Added `hotel_data_stored: false` to the health response.
+
 ## [1.1.0] — 2026-12-31
 
 ### Easy setup

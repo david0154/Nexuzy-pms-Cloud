@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FileStore, MemoryStore } from '../lib/store.ts';
+import { FileStore, MemoryStore, storageInfo } from '../lib/store.ts';
 import { hashPassword, signDeviceRequest } from '../lib/crypto.ts';
 import { totpCode } from '../lib/totp.ts';
 import {
@@ -487,6 +487,44 @@ test('Nexuzy PMS Cloud — admin MFA, connections, relay, guest, domains and ten
     if (savedEnv.hash === undefined) delete process.env.CLOUD_ADMIN_PASSWORD_HASH; else process.env.CLOUD_ADMIN_PASSWORD_HASH = savedEnv.hash;
     if (savedEnv.totp === undefined) delete process.env.CLOUD_ADMIN_TOTP_SECRET; else process.env.CLOUD_ADMIN_TOTP_SECRET = savedEnv.totp;
     if (savedEnv.role === undefined) delete process.env.CLOUD_ADMIN_ROLE; else process.env.CLOUD_ADMIN_ROLE = savedEnv.role;
+  }
+});
+
+test('Nexuzy PMS Cloud — serverless storage is reported as non-persistent and needs a shared store', () => {
+  const saved = {
+    vercel: process.env.VERCEL,
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    kvUrl: process.env.KV_REST_API_URL,
+    kvToken: process.env.KV_REST_API_TOKEN,
+    store: process.env.CLOUD_STORE
+  };
+  try {
+    process.env.VERCEL = '1';
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.KV_REST_API_URL;
+    delete process.env.KV_REST_API_TOKEN;
+    delete process.env.CLOUD_STORE;
+    const serverless = storageInfo();
+    assert.equal(serverless.mode, 'memory', 'serverless without KV does not pretend local files are persistent');
+    assert.equal(serverless.persistent, false);
+    assert.match(serverless.warning, /UPSTASH_REDIS_REST_URL/);
+    process.env.UPSTASH_REDIS_REST_URL = 'https://example.upstash.io';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'token';
+    const shared = storageInfo();
+    assert.equal(shared.mode, 'upstash');
+    assert.equal(shared.persistent, true);
+  } finally {
+    const restore = (key: string, value: string | undefined) => {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    };
+    restore('VERCEL', saved.vercel);
+    restore('UPSTASH_REDIS_REST_URL', saved.url);
+    restore('UPSTASH_REDIS_REST_TOKEN', saved.token);
+    restore('KV_REST_API_URL', saved.kvUrl);
+    restore('KV_REST_API_TOKEN', saved.kvToken);
+    restore('CLOUD_STORE', saved.store);
   }
 });
 
