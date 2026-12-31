@@ -88,7 +88,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
       const body = await res.json() as Record<string, unknown>;
       if (!res.ok || !body.success) throw new Error(String(body.error || 'Sign-in failed.'));
       try { localStorage.setItem('nxp_cloud_staff_hotel', cleanHotel); } catch { /* ignore */ }
-      setHotelId(cleanHotel);
+      setHotelId(String(body.connection_id || cleanHotel));
       setUser((body.user as Record<string, unknown>) || { username });
       setPassword('');
       setTab('notifications');
@@ -165,12 +165,12 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
         <div className="card" style={{ marginTop: 40 }}>
           <div className="pill">Nexuzy PMS Cloud</div>
           <h2>Remote staff sign-in</h2>
-          <p className="muted">Use your own Nexuzy PMS username and password. No separate cloud account is needed. Permissions come from your hotel PMS.</p>
+          <p className="muted">Enter your hotel's six-digit login ID and your existing Nexuzy PMS username and password. No separate cloud account is needed. Permissions come from your hotel PMS.</p>
           {error ? <div className="error" style={{ marginBottom: 10 }}>{error}</div> : null}
           <form onSubmit={login}>
             <div className="field">
-              <label>Hotel connection ID</label>
-              <input value={hotelId} onChange={(e) => setHotelId(e.target.value)} placeholder="nxh_..." required readOnly={Boolean(fixedHotelId)} />
+              <label>{fixedHotelId ? 'Hotel connection' : '6-digit Hotel Login ID'}</label>
+              <input value={hotelId} onChange={(e) => setHotelId(fixedHotelId ? e.target.value : e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder={fixedHotelId || 'e.g. 482731'} inputMode={fixedHotelId ? undefined : 'numeric'} maxLength={fixedHotelId ? undefined : 6} required readOnly={Boolean(fixedHotelId)} />
             </div>
             <div className="field"><label>Username</label><input value={username} onChange={(e) => setUsername(e.target.value)} required autoComplete="username" /></div>
             <div className="field"><label>Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></div>
