@@ -9,7 +9,7 @@ const TABS = [
   { id: 'reservations', label: 'Reservations', path: 'reservations' },
   { id: 'rooms', label: 'Rooms', path: 'rooms' },
   { id: 'frontdesk', label: 'Front desk', path: 'stays/in-house' },
-  { id: 'restaurant', label: 'Restaurant', path: 'restaurant/orders' },
+  { id: 'restaurant', label: 'Restaurant / KDS', path: 'restaurant/kds' },
   { id: 'housekeeping', label: 'Housekeeping', path: 'housekeeping/board' },
   { id: 'maintenance', label: 'Maintenance', path: 'maintenance/tickets' },
   { id: 'roomqr', label: 'Room QR', path: 'room-qr' }
@@ -96,7 +96,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
   const stays=arr(data.stays||data.in_house);
   const tasks=arr(data.tasks);
   const tickets=arr(data.tickets);
-  const orders=arr(data.orders);
+  const orders=arr(data.orders);\n  const kitchenTickets=arr(data.tickets);
   const requests=arr(data.guest_requests);
   const visibleRooms=rooms.filter(r=>!filter||String(r.room_number||'').toLowerCase().includes(filter.toLowerCase()));
   const qrUrl=(room:Row)=>`/api/staff/${hotelId}/room-qr/${room.room_id||room.id}/poster?format=png`;
@@ -115,7 +115,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
     {tab==='reservations'&&<div className="card"><h3>Reservations</h3><Records rows={reservations} empty="No reservation records returned. Your role may not have permission." />{reservations.filter(r=>['confirmed','checked_in'].includes(String(r.status))).map(r=><div className="item" key={String(r.id)}><strong>{text(r.guest_name,'Guest')} · Booking {text(r.booking_reference)}</strong><p className="muted">Room {text(r.room_number||r.assigned_room_number)} · {text(r.check_in_date)} to {text(r.check_out_date)}</p>{r.status==='confirmed'&&<button className="primary" onClick={()=>action('stays/check-in-reservation','POST',{reservation_id:r.id,assigned_room_id:r.assigned_room_id||undefined,auto_assign:true})}>Check in guest</button>}</div>)}</div>}
     {tab==='rooms'&&<div className="card"><h3>Room status</h3><Records rows={rooms} empty="No room records returned."/></div>}
     {tab==='frontdesk'&&<div className="card"><h3>In-house stays</h3><Records rows={stays} empty="No guests currently checked in."/></div>}
-    {tab==='restaurant'&&<div className="card"><h3>Restaurant orders</h3><Records rows={orders} empty="No restaurant orders returned. If your hotel API uses a different order listing route, it will be reported here."/></div>}
+    {tab==='restaurant'&&<div className="card"><h3>Kitchen display & order progress</h3><p className="muted">Update KOT status through the hotel's restaurant workflow. Stock is deducted by the PMS when a ticket is marked served.</p>{kitchenTickets.length===0&&<p className="muted">No active kitchen tickets.</p>}{kitchenTickets.map(k=><article className="item" key={String(k.id)}><div className="row" style={{justifyContent:'space-between',flexWrap:'wrap'}}><strong>KOT {text(k.kot_number)} · {k.room_number?'Room '+k.room_number:k.table_number?'Table '+k.table_number:'Restaurant'}</strong><span className="pill">{text(k.status)}</span></div><p className="muted">Order {text(k.order_number)} · {text(k.order_type)} · {text(k.guest_instructions,'No special instructions')}</p><Records rows={arr(k.items)} empty="No item details."/><div className="row" style={{flexWrap:'wrap'}}>{(k.status==='new'?['preparing','ready']:k.status==='preparing'?['ready']:['served']).map(s=><button className="primary" key={s} onClick={()=>action(`restaurant/kds/${k.id}/status`,'PATCH',{status:s})}>{title(s)}</button>)}</div></article>)}</div>}
 
     {tab==='housekeeping'&&<div className="card"><div className="row" style={{justifyContent:'space-between'}}><h3>Housekeeping workboard</h3><button onClick={()=>loadTab(tab)}>Refresh board</button></div><div className="grid" style={{gridTemplateColumns:'repeat(auto-fit,minmax(145px,1fr))'}}>{['dirty','cleaning','inspection_required','clean','blocked'].map(k=><div className="item" key={k}><strong>{title(k)}</strong><div>{arr(obj(data.board)[k]).length}</div></div>)}</div><Records rows={tasks} empty="No open housekeeping tasks." />{tasks.map(t=><div className="item" key={String(t.id)}><strong>Room {text(t.room_number)} · {text(t.task_type,'Cleaning')}</strong><p className="muted">{text(t.notes,'No notes')} · {text(t.status)}</p><div className="row" style={{flexWrap:'wrap'}}>{(t.status==='dirty'?['cleaning','cleaned']:t.status==='cleaning'?['cleaned']:['inspected']).map(s=><button className="primary" key={s} onClick={()=>markHousekeeping(t,s)}>{title(s)}</button>)}</div></div>)}</div>}
 
