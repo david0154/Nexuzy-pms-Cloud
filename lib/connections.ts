@@ -53,7 +53,7 @@ export async function resolveStaffHotelId(store: KeyValueStore, identifier: stri
   const direct = await getConnection(store, value);
   if (direct) return direct.id;
   if (!/^[0-9]{6}$/.test(value)) return null;
-  const matches = (await listConnections(store)).filter((item) => item.staffCode === value || (!item.staffCode && item.hotelCode === value));
+  const matches = (await listConnections(store)).filter((item) => item.staffCode === value || item.hotelCode === value);
   if (matches.length > 1) throw new HttpError(409, 'This six-digit Hotel Login ID is assigned more than once. Contact the cloud administrator.');
   return matches[0]?.id || null;
 }
