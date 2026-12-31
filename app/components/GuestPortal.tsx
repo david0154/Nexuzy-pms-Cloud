@@ -105,7 +105,13 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
         }
       } catch { /* ignore */ }
 
-      if (savedToken && savedData) {
+      // Older cached sessions may contain only the hotel's private /uploads URL,
+      // which a guest's browser cannot resolve on the cloud domain. Re-resolve
+      // the room QR once so the PMS can provide the portable logo data URL.
+      const cachedLogoNeedsRefresh = Boolean(
+        savedData?.branding?.hotel?.logo_url && !savedData?.branding?.hotel?.logo_data_url
+      );
+      if (savedToken && savedData && !cachedLogoNeedsRefresh) {
         if (cancelled) return;
         setToken(savedToken);
         setSession(savedData);
