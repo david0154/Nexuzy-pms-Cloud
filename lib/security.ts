@@ -344,9 +344,9 @@ export async function issueReauth(
     throw new HttpError(401, 'The authenticator code is not correct.', 'INVALID_MFA');
   }
   const token = randomToken(24);
-  await writeJson(store, `${PREFIX}admin:reauth:${hashApiToken(token)}`, { email: session.email }, 300);
+  await writeJson(store, `${PREFIX}admin:reauth:${hashApiToken(token)}`, { email: session.email }, 600);
   await audit(store, { actor: session.email, action: 'admin.reauth' });
-  return { reauth_token: token, expires_in: 300 };
+  return { reauth_token: token, expires_in: 600 };
 }
 
 export async function requireReauth(
