@@ -56,6 +56,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewMessage, setReviewMessage] = useState('');
   const [notice, setNotice] = useState('');
+  const [hotelLogoFailed, setHotelLogoFailed] = useState(false);
   const storageKey = useMemo(() => `nxp_guest_${hotelId}_${roomNumber}`, [hotelId, roomNumber]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -214,6 +215,12 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   };
   const primary = hotelBrand.primary_color || '#0f766e';
   const currency = hotelBrand.currency_symbol || '₹';
+  const hotelLogoSrc = hotelBrand.logo_data_url ||
+    (/^https?:\\/\\//i.test(String(hotelBrand.logo_url || '')) ? hotelBrand.logo_url : null);
+
+  useEffect(() => {
+    setHotelLogoFailed(false);
+  }, [hotelLogoSrc]);
 
   async function placeOrder() {
     const items = Object.entries(cart).filter(([, qty]) => qty > 0).map(([menu_item_id, quantity]) => ({ menu_item_id, quantity }));
@@ -308,18 +315,30 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   return (
     <main className="guest-shell" style={{ ['--primary' as string]: primary }}>
       <div className="guest-banner" style={{ backgroundImage: hotelBrand.banner_url ? `url("${hotelBrand.banner_url}")` : undefined }}>
-        {hotelBrand.logo_data_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={hotelBrand.logo_data_url} alt={hotelBrand.name || 'Hotel logo'} className="guest-logo" />
-        ) : hotelBrand.logo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={hotelBrand.logo_url} alt={hotelBrand.name || 'Hotel logo'} className="guest-logo" />
-        ) : null}
-        <h1>{hotelBrand.name || String(session?.hotel?.name || 'Hotel')}</h1>
-        {hotelBrand.tagline ? <p style={{ margin: 0, color: '#e6f6f8' }}>{hotelBrand.tagline}</p> : null}
-        <p className="muted" style={{ color: '#d4edf1' }}>
-          Room {String(session?.room?.number || roomNumber || '—')} · {String(session?.guest?.name || 'Guest')}
-        </p>
+        <div className="guest-brand-row">
+          <div className="guest-logo-frame" aria-label="Hotel branding">
+            {hotelLogoSrc && !hotelLogoFailed ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={hotelLogoSrc}
+                alt={hotelBrand.name || 'Hotel logo'}
+                className="guest-logo"
+                onError={() => setHotelLogoFailed(true)}
+              />
+            ) : (
+              <div className="guest-logo-fallback" aria-hidden="true">
+                {String(hotelBrand.name || session?.hotel?.name || 'H').trim().slice(0, 1).toUpperCase()}
+              </div>
+            )}
+          </div>
+          <div className="guest-brand-copy">
+            <h1>{hotelBrand.name || String(session?.hotel?.name || 'Hotel')}</h1>
+            {hotelBrand.tagline ? <p className="guest-tagline">{hotelBrand.tagline}</p> : null}
+            <p className="guest-room-meta">
+              Room {String(session?.room?.number || roomNumber || '—')} <span>·</span> {String(session?.guest?.name || 'Guest')}
+            </p>
+          </div>
+        </div>
       </div>
 
       {notice ? <div className="okbox" style={{ marginTop: 10 }}>{notice}</div> : null}
