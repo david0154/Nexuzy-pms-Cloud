@@ -141,6 +141,9 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
 
   async function logout() {
     try { await fetch(`/api/staff/${hotelId}/logout`, { method: 'POST' }); } catch { /* ignore */ }
+    if (!fixedHotelId) {
+      try { setHotelId(localStorage.getItem('nxp_cloud_staff_hotel') || ''); } catch { setHotelId(''); }
+    }
     setUser(null);
     setEvents([]);
     setData(null);
