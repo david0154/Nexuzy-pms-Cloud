@@ -113,13 +113,13 @@ Vercel does not keep local files between instances. The cloud still stores no ho
 1. Import the cloud repository in Vercel.
 2. Set **Root Directory** to the repository root (standalone cloud repo) or `cloud` (main repo).
 3. Connect Upstash Redis or Vercel KV in the Vercel project. Vercel adds the env variables automatically.
-4. Set a long random `CLOUD_SIGNING_PEPPER` so every serverless instance uses the same signing key.
+4. Set `CLOUD_SIGNING_PEPPER` to a long random value (at least 32 random bytes, represented as hex). Add it to the Vercel **Production** environment and every other environment that serves the Cloud API. All instances must use exactly the same value.
 5. Add public base domains if needed (`CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS`).
 6. Deploy, open `https://<cloud-host>/api/health` and confirm `storage_mode: "upstash"`, `storage_persistent: true` and `hotel_data_stored: false`. Then open `/admin`, create the admin account and scan the 2FA QR code.
 
 Without Upstash/Vercel KV, `/api/health` shows `status: "degraded"` and a warning. Do not create the admin account on a degraded Vercel deployment because the account will disappear when the instance restarts.
 
-If you use more than one server instance, set the same `CLOUD_SIGNING_PEPPER` on every instance. For a single normal server, VPS or Render service with a disk, cloud creates the key automatically.
+`CLOUD_SIGNING_PEPPER` is mandatory on Vercel and other serverless or multi-instance deployments. If it is missing, health reports `signing_pepper_available: false`, status becomes `degraded`, and signing/enrollment operations fail safely rather than using inconsistent per-instance keys. For a single normal server, VPS or Render service with a persistent disk, cloud creates and reuses `.cloud-data/pepper` automatically.
 
 ## 9. Optional environment variables
 
@@ -132,7 +132,7 @@ Normal start needs no environment variables. For advanced use, copy `.env.exampl
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Vercel, Render free, or multi-server | Shared storage for cloud control data only; no hotel data is stored |
 | `KV_REST_API_URL` / `KV_REST_API_TOKEN` | Vercel KV alternative | Shared storage for cloud control data only |
 | `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS` | Public deployment | Set `CLOUD_GUEST_BASE=https://guest.devilone.in`; public base hosts are platform domains, not hotel custom domains |
-| `CLOUD_SIGNING_PEPPER` | Optional | Override automatic key; must match on multiple servers |
+| `CLOUD_SIGNING_PEPPER` | Required on Vercel/serverless and multi-instance deployments | Stable signing and encryption key; use the same long random value on every instance. Local single-server installs use `.cloud-data/pepper` automatically. |
 | `CLOUD_ADMIN_EMAIL`, `CLOUD_ADMIN_PASSWORD_HASH`, `CLOUD_ADMIN_TOTP_SECRET` | Advanced / legacy | Optional env-managed admin. Not needed for browser setup |
 | `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `CLOUD_CNAME_TARGET` | Optional | Automatic Vercel custom domain registration |
 
