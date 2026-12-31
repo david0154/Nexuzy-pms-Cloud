@@ -42,7 +42,7 @@ export function normalizeBranding(input: Record<string, unknown> | null | undefi
     tagline: String(rawHotel.tagline || '').slice(0, 200),
     logo_url: rawHotel.logo_url ? String(rawHotel.logo_url).slice(0, 500) : null,
     logo_data_url: typeof rawHotel.logo_data_url === 'string' && rawHotel.logo_data_url.startsWith('data:image/')
-      ? rawHotel.logo_data_url.slice(0, 700000)
+      ? rawHotel.logo_data_url.slice(0, 850000)
       : null,
     banner_url: rawHotel.banner_url ? String(rawHotel.banner_url).slice(0, 500) : null,
     primary_color: sanitizeColor(rawHotel.primary_color, DEFAULT_HOTEL_BRANDING.primary_color),
