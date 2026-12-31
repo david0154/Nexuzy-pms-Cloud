@@ -222,7 +222,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   const primary = hotelBrand.primary_color || '#0f766e';
   const currency = hotelBrand.currency_symbol || '₹';
   const hotelLogoSrc = hotelBrand.logo_data_url ||
-    (/^https?:\\/\\//i.test(String(hotelBrand.logo_url || '')) ? hotelBrand.logo_url : null);
+    (/^https?:\/\//i.test(String(hotelBrand.logo_url || '')) ? hotelBrand.logo_url : null);
 
   useEffect(() => {
     setHotelLogoFailed(false);
