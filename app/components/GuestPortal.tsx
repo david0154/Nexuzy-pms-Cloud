@@ -279,7 +279,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
         <h1>{hotelBrand.name || String(session?.hotel?.name || 'Hotel')}</h1>
         {hotelBrand.tagline ? <p style={{ margin: 0, color: '#e6f6f8' }}>{hotelBrand.tagline}</p> : null}
         <p className="muted" style={{ color: '#d4edf1' }}>
-          Room {roomNumber} · {String(session?.guest?.name || 'Guest')}
+          Room {String(session?.room?.number || roomNumber || '—')} · {String(session?.guest?.name || 'Guest')}
         </p>
       </div>
 
