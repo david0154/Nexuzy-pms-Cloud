@@ -19,7 +19,8 @@ export function baseHosts(): string[] {
     'apipms.nexuzy.in',
     'guest.nexuzy.in',
     'cloudpms.devilone.in',
-    'apipms.devilone.in'
+    'apipms.devilone.in',
+    'guest.devilone.in'
   ])];
 }
 
@@ -39,7 +40,7 @@ function normalizeHostname(value: string): string {
 }
 
 function vercelTarget(): string {
-  return (process.env.VERCEL_CNAME_TARGET || 'cname.vercel-dns.com').trim();
+  return (process.env.VERCEL_CNAME_TARGET || 'e498b5523b7c4b0d.vercel-dns-017.com').trim();
 }
 
 function buildDnsRecords(hostname: string, token: string): Array<{ type: string; name: string; value: string }> {
@@ -54,7 +55,7 @@ export async function listDomains(store: KeyValueStore, connectionId?: string): 
   const out: DomainRecord[] = [];
   for (const hostname of index) {
     const record = await readJson<DomainRecord>(store, `${PREFIX}domain:${hostname}`);
-    if (!record) continue;
+    if (!record || isBaseHost(hostname)) continue;
     if (connectionId && record.connectionId !== connectionId) continue;
     out.push(record);
   }
@@ -242,7 +243,7 @@ export async function guestBaseUrlForConnection(store: KeyValueStore, connection
     .filter((item) => item.type === 'guest' && item.status === 'active')
     .sort((a, b) => String(a.activatedAt || '').localeCompare(String(b.activatedAt || '')));
   if (domains.length) return `https://${domains[0].hostname}`;
-  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.nexuzy.in').replace(/\/+$/, '');
+  const base = (process.env.CLOUD_GUEST_BASE || 'https://guest.devilone.in').replace(/\/+$/, '');
   return `${base}/g/${connectionId}`;
 }
 
