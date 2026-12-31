@@ -43,6 +43,8 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
   const [menuLoading, setMenuLoading] = useState(false);
   const [menuError, setMenuError] = useState('');
   const [orders, setOrders] = useState<Array<Record<string, unknown>>>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
   const [requests, setRequests] = useState<Array<Record<string, unknown>>>([]);
   const [bill, setBill] = useState<Record<string, unknown> | null>(null);
   const [review, setReview] = useState<Record<string, unknown> | null>(null);
@@ -154,17 +156,29 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
       })
       .finally(() => setMenuLoading(false));
 
-    const [ordersData, requestsData, billData, reviewData] = await Promise.all([
-      guestFetch('orders').catch(() => null),
+    setOrdersLoading(true);
+    setOrdersError('');
+    const ordersRequest = guestFetch('orders')
+      .then((data) => {
+        if (data.success === false) throw new Error(String(data.error || 'Could not load your orders.'));
+        if (!Array.isArray(data.orders)) throw new Error('The orders response was incomplete. Please refresh.');
+        setOrders(data.orders as Array<Record<string, unknown>>);
+        setOrdersError('');
+      })
+      .catch((err) => {
+        setOrdersError(err instanceof Error ? err.message : 'Could not load your orders. Check your connection and try again.');
+      })
+      .finally(() => setOrdersLoading(false));
+
+    const [requestsData, billData, reviewData] = await Promise.all([
       guestFetch('requests').catch(() => null),
       guestFetch('bill').catch(() => null),
       guestFetch('review').catch(() => null)
     ]);
-    if (ordersData && Array.isArray(ordersData.orders)) setOrders(ordersData.orders as Array<Record<string, unknown>>);
     if (requestsData && Array.isArray(requestsData.requests)) setRequests(requestsData.requests as Array<Record<string, unknown>>);
     if (billData) setBill(billData);
     if (reviewData) setReview(reviewData);
-    await menuRequest;
+    await Promise.all([menuRequest, ordersRequest]);
   }, [guestFetch, stage, token]);
 
   useEffect(() => {
@@ -213,6 +227,11 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
         body: JSON.stringify({ items, guest_instructions: instructions || undefined })
       });
       setNotice(String(data.message || 'Order sent to the kitchen.'));
+      if (data.order && typeof data.order === 'object') {
+        const createdOrder = data.order as Record<string, unknown>;
+        setOrders((current) => [createdOrder, ...current.filter((order) => order.id !== createdOrder.id)]);
+      }
+      setTab('Orders');
       setCart({});
       setInstructions('');
       await loadData();
@@ -396,7 +415,22 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
       {tab === 'Orders' && (
         <div className="card list">
           <h3>Your orders</h3>
-          {orders.length === 0 ? <p className="muted">No orders yet.</p> : null}
+          {ordersLoading && orders.length === 0 ? <p className="muted" role="status">Loading your orders…</p> : null}
+          {ordersError ? (
+            <div className="item" role="alert">
+              <p className="muted">Could not load your orders: {ordersError}</p>
+              <button type="button" onClick={() => void loadData()} disabled={ordersLoading}>
+                {ordersLoading ? 'Refreshing…' : 'Retry orders'}
+              </button>
+            </div>
+          ) : null}
+          {!ordersLoading && !ordersError && orders.length === 0 ? (
+            <div className="item">
+              <p className="muted">No room-service orders have been placed during this stay yet.</p>
+              <button type="button" onClick={() => setTab('Menu')}>Browse menu</button>
+              <button type="button" onClick={() => void loadData()} disabled={ordersLoading}>Refresh orders</button>
+            </div>
+          ) : null}
           {orders.map((order) => (
             <div className="item" key={String(order.id)}>
               <strong>{String(order.order_number || 'Order')}</strong> <span className="pill">{String(order.tracking_status || order.status || '')}</span>
