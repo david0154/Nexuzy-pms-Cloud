@@ -172,6 +172,15 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
 
   const branding = session?.branding || {};
   const hotelBrand = branding.hotel || {};
+  const hotelFeatures = (session?.hotel?.features as Record<string, unknown> | undefined) || {};
+  const visibleTabs = TABS.filter((name) => {
+    if (name === 'Home') return true;
+    if (name === 'Menu' || name === 'Orders') return hotelFeatures.restaurant_ordering !== false;
+    if (name === 'Requests') return hotelFeatures.service_requests !== false || hotelFeatures.help_support !== false;
+    if (name === 'Bill') return hotelFeatures.room_bill !== false;
+    if (name === 'Review') return hotelFeatures.guest_reviews !== false;
+    return true;
+  });
   const platform = branding.platform || session?.platform_branding || {
     name: 'Nexuzy PMS',
     attribution: 'Powered by Nexuzy PMS',
@@ -286,7 +295,7 @@ export default function GuestPortal({ hotelId, roomNumber }: { hotelId: string; 
       {notice ? <div className="okbox" style={{ marginTop: 10 }}>{notice}</div> : null}
 
       <div className="tabs" style={{ marginTop: 12 }}>
-        {TABS.map((name) => (
+        {visibleTabs.map((name) => (
           <button key={name} type="button" className={tab === name ? 'on' : ''} onClick={() => setTab(name)}>{name}</button>
         ))}
       </div>
