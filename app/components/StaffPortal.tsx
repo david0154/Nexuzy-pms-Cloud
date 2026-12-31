@@ -91,14 +91,15 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
   async function logout(){try{await fetch(`/api/staff/${hotelId}/logout`,{method:'POST'})}catch{}setUser(null);setData({});setEvents([])}
   async function markHousekeeping(task:Row,status:string){await action(`housekeeping/tasks/${task.id}`,'PATCH',{status})}
   async function updateTicket(ticket:Row,status:string){await action(`maintenance/tickets/${ticket.id}`,'PATCH',{status,resolution_notes:status==='completed'?'Resolved from Nexuzy PMS Cloud Staff Portal':''})}
-  async function markRead(id:string){await action(`notifications/${id}/read');}
+  async function markRead(id:string){await action('notifications/' + String(id) + '/read');}
   async function generateSelected(){await action('room-qr/generate','POST',{room_ids:selected});setSelected([])}
   const rooms=arr(data.rooms);
   const reservations=arr(data.reservations);
   const stays=arr(data.stays||data.in_house);
   const tasks=arr(data.tasks);
   const tickets=arr(data.tickets);
-  const orders=arr(data.orders);\n  const kitchenTickets=arr(data.tickets);
+  const orders=arr(data.orders);
+  const kitchenTickets=arr(data.tickets);
   const requests=arr(data.guest_requests);
   const visibleRooms=rooms.filter(r=>!filter||String(r.room_number||'').toLowerCase().includes(filter.toLowerCase()));
   useEffect(() => {
