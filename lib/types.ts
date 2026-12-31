@@ -30,6 +30,7 @@ export interface HotelConnection {
   id: string;
   name: string;
   hotelCode?: string;
+  staffCode?: string;
   status: ConnectionStatus;
   createdAt: string;
   updatedAt: string;
