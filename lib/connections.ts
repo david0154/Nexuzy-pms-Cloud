@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import type { AdminSession, DeviceRecord, HotelConnection, KeyValueStore } from './types.ts';
 import { HttpError } from './errors.ts';
 import {
@@ -34,7 +35,27 @@ export async function listConnections(store: KeyValueStore): Promise<HotelConnec
     const connection = await getConnection(store, id);
     if (connection) out.push(connection);
   }
+  const used = new Set(out.flatMap((item) => [item.staffCode, /^\d{6}$/.test(item.hotelCode || '') ? item.hotelCode : undefined]).filter((value): value is string => Boolean(value)));
+  for (const connection of out) {
+    if (connection.staffCode) continue;
+    let code = '';
+    do { code = String(randomInt(100000, 1000000)); } while (used.has(code));
+    used.add(code);
+    connection.staffCode = code;
+    await saveConnection(store, connection);
+  }
   return out;
+}
+
+export async function resolveStaffHotelId(store: KeyValueStore, identifier: string): Promise<string | null> {
+  const value = String(identifier || '').trim();
+  if (!value) return null;
+  const direct = await getConnection(store, value);
+  if (direct) return direct.id;
+  if (!/^[0-9]{6}$/.test(value)) return null;
+  const matches = (await listConnections(store)).filter((item) => item.staffCode === value || (!item.staffCode && item.hotelCode === value));
+  if (matches.length > 1) throw new HttpError(409, 'This six-digit Hotel Login ID is assigned more than once. Contact the cloud administrator.');
+  return matches[0]?.id || null;
 }
 
 function addToIndex(store: KeyValueStore, id: string): Promise<void> {
@@ -55,6 +76,10 @@ export async function createConnection(
   const name = String(input.name || '').trim();
   if (name.length < 2) throw new HttpError(400, 'Enter the hotel name for this connection.');
   const id = randomId('nxh');
+  const existingConnections = await listConnections(store);
+  const usedStaffCodes = new Set(existingConnections.flatMap((item) => [item.staffCode, /^[0-9]{6}$/.test(item.hotelCode || '') ? item.hotelCode : undefined]).filter((value): value is string => Boolean(value)));
+  let staffCode = '';
+  do { staffCode = String(randomInt(100000, 1000000)); } while (usedStaffCodes.has(staffCode));
   const enrollmentSecret = `nxes_${randomToken(32)}`;
   const now = Date.now();
   const expiresAt = new Date(now + ENROLLMENT_TTL_HOURS * 3600 * 1000).toISOString();
@@ -62,6 +87,7 @@ export async function createConnection(
     id,
     name: name.slice(0, 120),
     hotelCode: input.hotelCode ? String(input.hotelCode).trim().slice(0, 40) : undefined,
+    staffCode,
     status: 'pending',
     createdAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
