@@ -16,7 +16,7 @@ export default async function CustomDomainPage({ params }: { params: Promise<{ p
   if (resolved.type === 'pms') {
     // A staff custom domain always opens the staff portal. API requests are
     // handled by their normal /api routes and are host-bound in the API layer.
-    return <StaffPortal hotelId={resolved.connectionId} />;
+    return <StaffPortal />;
   }
 
   // Support both custom-domain QR formats:
