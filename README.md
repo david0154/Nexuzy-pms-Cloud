@@ -57,7 +57,7 @@ Or run `./start-cloud.sh`. It installs packages if needed, builds the app, start
 
 ### Staff login
 
-Staff do **not** need a cloud account. Give them the staff portal link (`/staff` or your staff domain) and the hotel connection ID. They sign in with their own Nexuzy PMS username and password. Permissions still come from the hotel PMS.
+Staff do **not** need a cloud account. Give them the staff portal link (`https://cloudpms.devilone.in/staff` or your configured staff portal host) and the hotel's six-digit Staff Login ID. They sign in with their own Nexuzy PMS username and password. Permissions still come from the hotel PMS.
 
 ## What you need
 
@@ -112,7 +112,7 @@ Vercel does not keep local files between function instances. The cloud must keep
 1. Import the repository in Vercel and set Root Directory to `cloud` (main repo) or the repository root (standalone cloud repo).
 2. Connect Upstash Redis or Vercel KV. Vercel adds `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` or `KV_REST_API_URL` / `KV_REST_API_TOKEN`.
 3. Add a long random `CLOUD_SIGNING_PEPPER` so every instance uses the same signing key.
-4. Add public base addresses if needed: `CLOUD_ADMIN_BASE`, `CLOUD_API_BASE`, `CLOUD_GUEST_BASE`, `CLOUD_BASE_HOSTS`.
+4. Set public base addresses: `CLOUD_ADMIN_BASE=https://cloudpms.devilone.in`, `CLOUD_API_BASE=https://apipms.devilone.in`, `CLOUD_GUEST_BASE=https://guest.devilone.in`, and include these hostnames in `CLOUD_BASE_HOSTS` if you override the built-in list.
 5. Deploy, open `/api/health` and confirm `storage_mode: "upstash"`, `storage_persistent: true` and `hotel_data_stored: false`. Then open `/admin` and create the admin account.
 
 If Vercel has no shared store, `/api/health` returns `status: "degraded"` with a warning. The cloud detects this and does not pretend local files are permanent.
@@ -131,7 +131,7 @@ Normal local setup needs none of these. Add them only when needed.
 | `CLOUD_SIGNING_PEPPER` | Optional | Override the automatic key in `.cloud-data/pepper`. Set the same value on every server if you use more than one |
 | `CLOUD_ADMIN_EMAIL`, `CLOUD_ADMIN_PASSWORD_HASH`, `CLOUD_ADMIN_TOTP_SECRET` | Advanced / legacy | Optional env-managed admin account. Do not use together with the browser-created account |
 | `CLOUD_ADMIN_SESSION_HOURS`, `CLOUD_STAFF_SESSION_HOURS` | Optional | Session lifetime tuning |
-| `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_CNAME_TARGET` | Optional | Automatic Vercel custom domain registration; manual DNS works without them |
+| `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_CNAME_TARGET` | Optional | Automatic Vercel custom domain registration; manual DNS works without them. The default CNAME target is the Nexuzy Cloud Vercel target; override it if Vercel shows a different target. |
 
 ## What it does
 
