@@ -26,6 +26,97 @@ function beep() {
   } catch { /* sound is optional */ }
 }
 
+
+const HIDDEN_FIELDS = new Set([
+  'id', 'property_id', 'guest_id', 'room_type_id', 'assigned_room_id',
+  'internal_notes', 'tax_snapshot', 'ota_reference', 'ota_payment_reference',
+  'ota_booking_notes', 'settlement_notes', 'version', 'created_by', 'updated_by'
+]);
+
+const FIELD_ORDER = [
+  'booking_reference', 'guest_name', 'room_number', 'room_numbers',
+  'title', 'name', 'task_type', 'issue_category', 'status', 'stay_status',
+  'check_in_date', 'check_out_date', 'check_in_at', 'check_out_at',
+  'adult_count', 'child_count', 'room_count', 'room_type_name',
+  'total_amount', 'rate_per_night', 'deposit_paid', 'payment_status',
+  'booking_source_label', 'booking_source', 'description', 'notes',
+  'phone', 'email', 'priority', 'assigned_to', 'updated_at', 'created_at'
+];
+
+function humanize(key: string) {
+  return key.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function displayValue(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString() : '—';
+  if (typeof value === 'string') return value;
+  return '';
+}
+
+function findRecordArrays(value: unknown, depth = 0): Array<{ label: string; records: Array<Record<string, unknown>> }> {
+  if (!value || typeof value !== 'object' || depth > 2) return [];
+  const output: Array<{ label: string; records: Array<Record<string, unknown>> }> = [];
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (Array.isArray(child)) {
+      const records = child.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item));
+      if (records.length || child.length === 0) output.push({ label: key, records });
+    } else if (child && typeof child === 'object') {
+      output.push(...findRecordArrays(child, depth + 1));
+    }
+  }
+  return output;
+}
+
+function RecordList({ data, emptyLabel }: { data: unknown; emptyLabel: string }) {
+  const groups = findRecordArrays(data);
+  if (!groups.length) {
+    const obj = data && typeof data === 'object' ? data as Record<string, unknown> : {};
+    const fields = Object.entries(obj).filter(([key, value]) =>
+      !HIDDEN_FIELDS.has(key) && value !== null && value !== undefined && ['string', 'number', 'boolean'].includes(typeof value)
+    );
+    if (!fields.length) return <p className="muted">{emptyLabel}</p>;
+    return <div className="list">{fields.map(([key, value]) => (
+      <div className="item" key={key}><strong>{humanize(key)}</strong><div>{displayValue(value)}</div></div>
+    ))}</div>;
+  }
+
+  return <div className="list">
+    {groups.map((group, groupIndex) => (
+      <section key={group.label + groupIndex}>
+        {groups.length > 1 ? <h4>{humanize(group.label)}</h4> : null}
+        {group.records.length === 0 ? <p className="muted">No {humanize(group.label).toLowerCase()} found.</p> : null}
+        {group.records.map((record, index) => {
+          const keys = Object.keys(record).filter((key) =>
+            !HIDDEN_FIELDS.has(key) && record[key] !== null && record[key] !== undefined &&
+            ['string', 'number', 'boolean'].includes(typeof record[key])
+          );
+          keys.sort((a, b) => {
+            const ai = FIELD_ORDER.indexOf(a); const bi = FIELD_ORDER.indexOf(b);
+            return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+          });
+          const headingKey = ['guest_name', 'title', 'name', 'booking_reference', 'room_number', 'task_type'].find((key) => record[key] !== null && record[key] !== undefined);
+          const heading = headingKey ? displayValue(record[headingKey]) : `Record ${index + 1}`;
+          const shown = keys.filter((key) => key !== headingKey).slice(0, 10);
+          return <article className="item" key={String(record.id || record.booking_reference || index)}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <strong>{heading}</strong>
+              {record.status ? <span className="pill">{displayValue(record.status)}</span> : null}
+            </div>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginTop: 10 }}>
+              {shown.map((key) => <div key={key}>
+                <div className="muted" style={{ fontSize: 12 }}>{humanize(key)}</div>
+                <div style={{ overflowWrap: 'anywhere' }}>{displayValue(record[key])}</div>
+              </div>)}
+            </div>
+          </article>;
+        })}
+      </section>
+    ))}
+  </div>;
+}
+
 export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: string }) {
   const [hotelId, setHotelId] = useState(fixedHotelId || '');
   const [username, setUsername] = useState('');
@@ -221,7 +312,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
           </div>
           <div className="card">
             <h3>Inbox</h3>
-            <pre className="mono" style={{ whiteSpace: 'pre-wrap', maxHeight: 460, overflow: 'auto' }}>{JSON.stringify(data, null, 2)}</pre>
+            <RecordList data={data} emptyLabel="Your notification inbox is clear." />
           </div>
         </div>
       ) : (
@@ -261,7 +352,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
             </div>
           ) : null}
           {tab !== 'housekeeping' && tab !== 'maintenance' ? (
-            <pre className="mono" style={{ whiteSpace: 'pre-wrap', maxHeight: 560, overflow: 'auto' }}>{JSON.stringify(data, null, 2)}</pre>
+            <RecordList data={data} emptyLabel={`No ${TABS.find((item) => item.id === tab)?.label.toLowerCase()} records are available.`} />
           ) : null}
         </div>
       )}
