@@ -20,6 +20,23 @@ export function base32Decode(input: string): Buffer {
   return Buffer.from(out);
 }
 
+export function generateTotpSecret(bytes = 20): string {
+  const buffer = crypto.randomBytes(bytes);
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const byte of buffer) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      out += BASE32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += BASE32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
 export function totpCode(secretBase32: string, timestampMs: number = Date.now(), stepSeconds = 30, digits = 6): string {
   const key = base32Decode(secretBase32);
   if (!key.length) return '';

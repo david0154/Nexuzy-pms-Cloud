@@ -165,7 +165,7 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
         <div className="card" style={{ marginTop: 40 }}>
           <div className="pill">Nexuzy PMS Cloud</div>
           <h2>Remote staff sign-in</h2>
-          <p className="muted">Use your normal Nexuzy PMS staff account. Permissions come from the hotel PMS.</p>
+          <p className="muted">Use your own Nexuzy PMS username and password. No separate cloud account is needed. Permissions come from your hotel PMS.</p>
           {error ? <div className="error" style={{ marginBottom: 10 }}>{error}</div> : null}
           <form onSubmit={login}>
             <div className="field">

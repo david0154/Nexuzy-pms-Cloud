@@ -33,12 +33,38 @@ interface AuditRow {
   target?: string;
 }
 
+interface SetupStatus {
+  setup_required: boolean;
+  env_managed: boolean;
+  two_factor_enabled: boolean;
+  email?: string | null;
+}
+
+interface SecurityStatus {
+  email: string;
+  two_factor_enabled: boolean;
+  env_managed: boolean;
+}
+
+interface TotpSetup {
+  secret: string;
+  otpauth: string;
+  qr_data_url: string;
+}
+
 export default function AdminPanel() {
   const [session, setSession] = useState<{ email: string; role: string } | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [challenge, setChallenge] = useState('');
+  const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
+  const [setupEmail, setSetupEmail] = useState('');
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirm, setSetupConfirm] = useState('');
+  const [security, setSecurity] = useState<SecurityStatus | null>(null);
+  const [totpSetup, setTotpSetup] = useState<TotpSetup | null>(null);
+  const [totpCode, setTotpCode] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,7 +80,7 @@ export default function AdminPanel() {
   const [reauthCode, setReauthCode] = useState('');
   const [reauthToken, setReauthToken] = useState('');
   const [secretOnce, setSecretOnce] = useState('');
-  const [tab, setTab] = useState<'connections' | 'domains' | 'audit'>('connections');
+  const [tab, setTab] = useState<'connections' | 'domains' | 'audit' | 'security'>('connections');
 
   const refresh = useCallback(async () => {
     try {
@@ -76,9 +102,130 @@ export default function AdminPanel() {
     }
   }, [domainConnection]);
 
+  const loadSecurity = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/security');
+      if (!res.ok) return;
+      const body = await res.json() as { success?: boolean; email?: string; two_factor_enabled?: boolean; env_managed?: boolean };
+      if (!body.success) return;
+      setSecurity({
+        email: String(body.email || ''),
+        two_factor_enabled: Boolean(body.two_factor_enabled),
+        env_managed: Boolean(body.env_managed)
+      });
+    } catch { /* non-blocking */ }
+  }, []);
+
   useEffect(() => {
     if (session) refresh();
   }, [refresh, session]);
+
+  useEffect(() => {
+    if (session) return;
+    let cancelled = false;
+    fetch('/api/admin/setup')
+      .then((res) => res.json() as Promise<Record<string, unknown>>)
+      .then((body) => {
+        if (cancelled) return;
+        setSetupStatus({
+          setup_required: Boolean(body.setup_required),
+          env_managed: Boolean(body.env_managed),
+          two_factor_enabled: Boolean(body.two_factor_enabled),
+          email: body.email ? String(body.email) : null
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setSetupStatus({ setup_required: false, env_managed: false, two_factor_enabled: false, email: null });
+      });
+    return () => { cancelled = true; };
+  }, [session]);
+
+  useEffect(() => {
+    if (session) {
+      loadSecurity();
+    } else {
+      setSecurity(null);
+      setTotpSetup(null);
+      setTotpCode('');
+    }
+  }, [loadSecurity, session]);
+
+  async function createAdmin(e: React.FormEvent) {
+    e.preventDefault();
+    setError('');
+    setNotice('');
+    if (setupPassword !== setupConfirm) {
+      setError('The two passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/admin/setup', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: setupEmail, password: setupPassword })
+      });
+      const body = await res.json() as Record<string, unknown>;
+      if (!res.ok || !body.success) throw new Error(String(body.error || 'Could not create the administrator account.'));
+      const createdEmail = setupEmail.trim().toLowerCase();
+      setSession(body.session as { email: string; role: string });
+      setSetupStatus({ setup_required: false, env_managed: false, two_factor_enabled: false, email: createdEmail });
+      setSetupEmail('');
+      setSetupPassword('');
+      setSetupConfirm('');
+      setTab('security');
+      setNotice('Cloud admin account created. Now add two-factor authentication with your phone.');
+      setBusy(false);
+      await startTotpSetup();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the administrator account.');
+      setBusy(false);
+    }
+  }
+
+  async function startTotpSetup() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/admin/2fa/setup', { method: 'POST' });
+      const body = await res.json() as Record<string, unknown>;
+      if (!res.ok || !body.success) throw new Error(String(body.error || 'Could not start two-factor setup.'));
+      setTotpSetup({
+        secret: String(body.secret || ''),
+        otpauth: String(body.otpauth || ''),
+        qr_data_url: String(body.qr_data_url || '')
+      });
+      setTotpCode('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start two-factor setup.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enableTotp() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await fetch('/api/admin/2fa/enable', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code: totpCode })
+      });
+      const body = await res.json() as Record<string, unknown>;
+      if (!res.ok || !body.success) throw new Error(String(body.error || 'Could not turn on two-factor authentication.'));
+      setTotpSetup(null);
+      setTotpCode('');
+      setNotice('Two-factor authentication is ON. Next sign-in will ask for the 6-digit code from your app.');
+      await loadSecurity();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not turn on two-factor authentication.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function loginStep(e: React.FormEvent) {
     e.preventDefault();
@@ -104,6 +251,7 @@ export default function AdminPanel() {
       setCode('');
       setChallenge('');
       setNotice('');
+      setTab('connections');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.');
     } finally {
@@ -169,12 +317,44 @@ export default function AdminPanel() {
   }
 
   if (!session) {
+    if (!setupStatus) {
+      return (
+        <main className="wrap" style={{ maxWidth: 460 }}>
+          <div className="card" style={{ marginTop: 40 }}>
+            <div className="pill">Nexuzy Lab · Cloud administration</div>
+            <h2>Nexuzy PMS Cloud admin</h2>
+            <p className="muted">Checking cloud setup...</p>
+          </div>
+          <div className="footer-brand">Nexuzy PMS Cloud · Developed by Nexuzy Lab</div>
+        </main>
+      );
+    }
+    if (setupStatus.setup_required) {
+      return (
+        <main className="wrap" style={{ maxWidth: 460 }}>
+          <div className="card" style={{ marginTop: 40 }}>
+            <div className="pill">Nexuzy Lab · One-time cloud setup</div>
+            <h2>Create your cloud admin account</h2>
+            <p className="muted">Create the one cloud administrator account for this cloud panel. Hotel staff do not need cloud accounts: they sign in to the staff portal with their own Nexuzy PMS username and password.</p>
+            {error ? <div className="error" style={{ marginBottom: 10 }}>{error}</div> : null}
+            <form onSubmit={createAdmin}>
+              <div className="field"><label>Administrator email</label><input type="email" value={setupEmail} onChange={(e) => setSetupEmail(e.target.value)} required autoComplete="email" /></div>
+              <div className="field"><label>Password (at least 10 characters)</label><input type="password" value={setupPassword} onChange={(e) => setSetupPassword(e.target.value)} minLength={10} required autoComplete="new-password" /></div>
+              <div className="field"><label>Confirm password</label><input type="password" value={setupConfirm} onChange={(e) => setSetupConfirm(e.target.value)} minLength={10} required autoComplete="new-password" /></div>
+              <button type="submit" className="primary" disabled={busy}>{busy ? 'Creating...' : 'Create admin account'}</button>
+            </form>
+            <p className="muted" style={{ marginTop: 12 }}>Next, a QR code appears. Scan it with Google Authenticator, Microsoft Authenticator or Authy to turn on two-factor authentication.</p>
+          </div>
+          <div className="footer-brand">Nexuzy PMS Cloud · Developed by Nexuzy Lab</div>
+        </main>
+      );
+    }
     return (
       <main className="wrap" style={{ maxWidth: 460 }}>
         <div className="card" style={{ marginTop: 40 }}>
           <div className="pill">Nexuzy Lab · Infrastructure administration</div>
           <h2>Nexuzy PMS Cloud admin</h2>
-          <p className="muted">Administrator sign-in with mandatory authenticator MFA. Only Nexuzy Lab accounts can sign in here.</p>
+          <p className="muted">Sign in with the cloud administrator account. Two-factor code is asked only when 2FA is turned on.</p>
           {error ? <div className="error" style={{ marginBottom: 10 }}>{error}</div> : null}
           {notice ? <div className="okbox" style={{ marginBottom: 10 }}>{notice}</div> : null}
           <form onSubmit={loginStep}>
@@ -183,7 +363,7 @@ export default function AdminPanel() {
             {challenge ? (
               <div className="field"><label>Authenticator code</label><input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" maxLength={6} required /></div>
             ) : null}
-            <button type="submit" className="gold" disabled={busy}>{challenge ? 'Verify MFA' : 'Continue'}</button>
+            <button type="submit" className="gold" disabled={busy}>{challenge ? 'Verify code' : 'Sign in'}</button>
             {challenge ? <button type="button" style={{ marginLeft: 8 }} onClick={() => { setChallenge(''); setCode(''); setNotice(''); }}>Start again</button> : null}
           </form>
         </div>
@@ -215,10 +395,12 @@ export default function AdminPanel() {
 
       <div className="card" style={{ marginBottom: 14 }}>
         <h3>Confirm sensitive actions</h3>
-        <p className="muted">Create, rotate and revoke actions need your password and authenticator code. Unlock lasts 5 minutes.</p>
+        <p className="muted">Create, rotate and revoke actions need your password{security?.two_factor_enabled !== false ? ' and authenticator code' : ''}. Unlock lasts 5 minutes.</p>
         <div className="row">
           <div style={{ flex: '1 1 180px' }}><label>Password</label><input type="password" value={reauthPassword} onChange={(e) => setReauthPassword(e.target.value)} /></div>
-          <div style={{ flex: '1 1 160px' }}><label>Authenticator code</label><input value={reauthCode} onChange={(e) => setReauthCode(e.target.value)} maxLength={6} /></div>
+          {security?.two_factor_enabled !== false ? (
+            <div style={{ flex: '1 1 160px' }}><label>Authenticator code</label><input value={reauthCode} onChange={(e) => setReauthCode(e.target.value)} maxLength={6} inputMode="numeric" /></div>
+          ) : null}
           <button type="button" className="gold" style={{ marginTop: 18 }} disabled={busy} onClick={unlockSensitive}>{reauthToken ? 'Unlocked again' : 'Unlock'}</button>
         </div>
       </div>
@@ -227,6 +409,7 @@ export default function AdminPanel() {
         <button type="button" className={tab === 'connections' ? 'on' : ''} onClick={() => setTab('connections')}>Connections ({connections.length})</button>
         <button type="button" className={tab === 'domains' ? 'on' : ''} onClick={() => setTab('domains')}>Custom domains ({domains.length})</button>
         <button type="button" className={tab === 'audit' ? 'on' : ''} onClick={() => setTab('audit')}>Audit ({audit.length})</button>
+        <button type="button" className={tab === 'security' ? 'on' : ''} onClick={() => { setTab('security'); loadSecurity(); }}>Security &amp; 2FA</button>
         <button type="button" onClick={refresh}>Refresh</button>
       </div>
 
@@ -332,6 +515,43 @@ export default function AdminPanel() {
             {domains.length === 0 ? <div className="card muted">No custom domains yet.</div> : null}
           </div>
         </>
+      ) : null}
+
+      {tab === 'security' ? (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <h3>Admin account and two-factor authentication</h3>
+          <p className="muted">Signed in as {session.email}. The cloud has one administrator account. Staff use their own Nexuzy PMS login and do not need cloud accounts.</p>
+          {security?.two_factor_enabled ? (
+            <div className="okbox">Two-factor authentication is ON. Sign-in asks for a 6-digit code from your authenticator app.</div>
+          ) : security?.env_managed ? (
+            <div className="error">This admin account is managed by server environment variables. Remove CLOUD_ADMIN_EMAIL and CLOUD_ADMIN_PASSWORD_HASH to use the cloud panel admin account and set up 2FA here.</div>
+          ) : (
+            <>
+              <p className="muted">Two-factor authentication is OFF. Add an authenticator app for stronger protection.</p>
+              {!totpSetup ? (
+                <button type="button" className="primary" disabled={busy} onClick={startTotpSetup}>{busy ? 'Preparing...' : 'Set up two-factor authentication'}</button>
+              ) : (
+                <div>
+                  <p><strong>1.</strong> Scan this QR code with Google Authenticator, Microsoft Authenticator or Authy.</p>
+                  {totpSetup.qr_data_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={totpSetup.qr_data_url} alt="Authenticator QR code" style={{ width: 240, height: 240, background: '#fff', padding: 8, borderRadius: 10 }} />
+                  ) : null}
+                  <p className="muted" style={{ marginTop: 10 }}>Or enter this setup key by hand:</p>
+                  <div className="mono" style={{ wordBreak: 'break-all' }}>{totpSetup.secret}</div>
+                  <div className="row" style={{ marginTop: 12 }}>
+                    <div style={{ flex: '1 1 160px' }}>
+                      <label>6-digit code from the app</label>
+                      <input value={totpCode} onChange={(e) => setTotpCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 6))} inputMode="numeric" maxLength={6} placeholder="123456" />
+                    </div>
+                    <button type="button" className="primary" style={{ marginTop: 18 }} disabled={busy || totpCode.length !== 6} onClick={enableTotp}>{busy ? 'Checking...' : 'Turn on 2FA'}</button>
+                  </div>
+                  <button type="button" style={{ marginTop: 10 }} onClick={() => { setTotpSetup(null); setTotpCode(''); }}>Cancel</button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       ) : null}
 
       {tab === 'audit' ? (

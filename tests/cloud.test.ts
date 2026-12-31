@@ -1,9 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MemoryStore } from '../lib/store.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { FileStore, MemoryStore } from '../lib/store.ts';
 import { hashPassword, signDeviceRequest } from '../lib/crypto.ts';
 import { totpCode } from '../lib/totp.ts';
-import { loginAdmin, issueReauth, logoutAdmin, verifyAdminSession, listAudit } from '../lib/security.ts';
+import {
+  beginTotpSetup,
+  enableTotp,
+  getAdminSecurity,
+  getAdminSetupStatus,
+  loginAdmin,
+  issueReauth,
+  logoutAdmin,
+  setupAdmin,
+  verifyAdminSession,
+  listAudit
+} from '../lib/security.ts';
 import {
   authenticateDevice,
   connectionHealth,
@@ -46,6 +60,11 @@ process.env.CLOUD_ADMIN_PASSWORD_HASH = hashPassword(ADMIN_PASSWORD);
 process.env.CLOUD_ADMIN_TOTP_SECRET = TOTP_SECRET;
 process.env.CLOUD_ADMIN_ROLE = 'owner';
 delete process.env.CLOUD_ADMIN_PASSWORD;
+const TEST_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'nxp-cloud-data-'));
+process.env.CLOUD_DATA_DIR = TEST_DATA_DIR;
+process.on('exit', () => {
+  try { fs.rmSync(TEST_DATA_DIR, { recursive: true, force: true }); } catch { /* ignore cleanup */ }
+});
 
 function signedHeaders(deviceId: string, secret: string, method: string, path: string, body: string) {
   return signDeviceRequest({ deviceId, secret, method, path, body });
@@ -413,4 +432,80 @@ test('Nexuzy PMS Cloud — admin MFA, connections, relay, guest, domains and ten
   assert.ok(audit.some((entry) => entry.action === 'domain.activate'));
   await logoutAdmin(store, admin.token!);
   assert.equal(await verifyAdminSession(store, admin.token!), null);
+
+  // Easy first-run setup: one admin account in the browser, no admin env variables.
+  const savedEnv = {
+    email: process.env.CLOUD_ADMIN_EMAIL,
+    hash: process.env.CLOUD_ADMIN_PASSWORD_HASH,
+    totp: process.env.CLOUD_ADMIN_TOTP_SECRET,
+    role: process.env.CLOUD_ADMIN_ROLE
+  };
+  delete process.env.CLOUD_ADMIN_EMAIL;
+  delete process.env.CLOUD_ADMIN_PASSWORD_HASH;
+  delete process.env.CLOUD_ADMIN_TOTP_SECRET;
+  delete process.env.CLOUD_ADMIN_ROLE;
+  try {
+    const guiStore = new MemoryStore();
+    const freshStatus = await getAdminSetupStatus(guiStore);
+    assert.equal(freshStatus.setup_required, true, 'fresh cloud asks for one admin account');
+    const guiEmail = 'owner@cloud.test';
+    const guiPassword = 'Owner-Password-123!';
+    const created = await setupAdmin(guiStore, { email: guiEmail, password: guiPassword });
+    assert.ok(created.token, 'creating the admin signs the user in');
+    assert.equal(created.session.email, guiEmail);
+    assert.equal(created.session.role, 'owner');
+    assert.equal((await getAdminSetupStatus(guiStore)).setup_required, false);
+    await assert.rejects(() => setupAdmin(guiStore, { email: 'second@cloud.test', password: guiPassword }), /already complete/i);
+    assert.equal((await getAdminSecurity(guiStore, created.session)).two_factor_enabled, false);
+
+    const before2fa = await loginAdmin(guiStore, { email: guiEmail, password: guiPassword, ip: '7.7.7.7' });
+    assert.ok(before2fa.token, 'password-only login works when 2FA is off');
+    assert.equal(before2fa.session?.mfa, false);
+    const reauthNo2fa = await issueReauth(guiStore, before2fa.session!, { password: guiPassword, code: '' });
+    assert.ok(reauthNo2fa.reauth_token, 're-auth works with password only when 2FA is off');
+
+    const started = await beginTotpSetup(guiStore, created.session);
+    assert.ok(started.secret.length >= 20, 'GUI 2FA setup generates a secret');
+    assert.match(started.otpauth, /^otpauth:\/\/totp\//);
+    const enabled = await enableTotp(guiStore, created.session, totpCode(started.secret));
+    assert.equal(enabled.two_factor_enabled, true);
+    assert.equal((await getAdminSecurity(guiStore, created.session)).two_factor_enabled, true);
+
+    const challenge = await loginAdmin(guiStore, { email: guiEmail, password: guiPassword, ip: '8.8.8.8' });
+    assert.equal(challenge.mfa_required, true, 'enabled 2FA is required on next sign-in');
+    const second = await loginAdmin(guiStore, {
+      email: guiEmail,
+      password: guiPassword,
+      code: totpCode(started.secret),
+      challenge: challenge.challenge,
+      ip: '8.8.8.8'
+    });
+    assert.ok(second.token, '2FA code from GUI setup signs in');
+    assert.equal(second.session?.mfa, true);
+  } finally {
+    if (savedEnv.email === undefined) delete process.env.CLOUD_ADMIN_EMAIL; else process.env.CLOUD_ADMIN_EMAIL = savedEnv.email;
+    if (savedEnv.hash === undefined) delete process.env.CLOUD_ADMIN_PASSWORD_HASH; else process.env.CLOUD_ADMIN_PASSWORD_HASH = savedEnv.hash;
+    if (savedEnv.totp === undefined) delete process.env.CLOUD_ADMIN_TOTP_SECRET; else process.env.CLOUD_ADMIN_TOTP_SECRET = savedEnv.totp;
+    if (savedEnv.role === undefined) delete process.env.CLOUD_ADMIN_ROLE; else process.env.CLOUD_ADMIN_ROLE = savedEnv.role;
+  }
+});
+
+test('Nexuzy PMS Cloud — built-in file storage persists across restarts', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nxp-cloud-store-'));
+  const file = path.join(dir, 'store.json');
+  try {
+    const first = new FileStore(file);
+    await first.set('nxp:test:value', 'saved', 60);
+    await first.set('nxp:test:short', 'old', 0.05);
+    const second = new FileStore(file);
+    assert.equal(await second.get('nxp:test:value'), 'saved', 'file store reloads saved data');
+    assert.deepEqual(await second.keys('nxp:test:'), ['nxp:test:value', 'nxp:test:short']);
+    await second.del('nxp:test:value');
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const third = new FileStore(file);
+    assert.equal(await third.get('nxp:test:value'), null, 'deleted data stays deleted');
+    assert.equal(await third.get('nxp:test:short'), null, 'expired data is removed');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

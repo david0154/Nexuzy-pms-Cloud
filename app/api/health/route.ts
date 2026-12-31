@@ -15,7 +15,7 @@ export async function GET() {
   return NextResponse.json({
     status: storeOk ? 'healthy' : 'degraded',
     product: 'Nexuzy PMS Cloud',
-    version: '1.0.0',
+    version: '1.1.0',
     developer: 'Nexuzy Lab',
     storage: storeOk ? 'ok' : 'failed',
     timestamp: new Date().toISOString()

@@ -1,4 +1,34 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { getDataDir } from './store.ts';
+
+let fallbackPepper: string | null = null;
+
+function signingPepper(): string {
+  const fromEnv = process.env.CLOUD_SIGNING_PEPPER;
+  if (fromEnv) return fromEnv;
+  if (fallbackPepper) return fallbackPepper;
+  try {
+    const dir = getDataDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'pepper');
+    if (fs.existsSync(file)) {
+      const saved = fs.readFileSync(file, 'utf8').trim();
+      if (saved) {
+        fallbackPepper = saved;
+        return saved;
+      }
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(file, generated, { encoding: 'utf8', mode: 0o600 });
+    fallbackPepper = generated;
+    return generated;
+  } catch {
+    fallbackPepper = crypto.randomBytes(32).toString('hex');
+    return fallbackPepper;
+  }
+}
 
 export function sha256Hex(value: string | Buffer): string {
   return crypto.createHash('sha256').update(value).digest('hex');
@@ -24,8 +54,7 @@ export function randomId(prefix: string): string {
 }
 
 export function hashSecret(secret: string): string {
-  const pepper = process.env.CLOUD_SIGNING_PEPPER || 'nexuzy-cloud-pepper';
-  return hmacHex(pepper, String(secret));
+  return hmacHex(signingPepper(), String(secret));
 }
 
 export function hashApiToken(token: string): string {
@@ -33,8 +62,7 @@ export function hashApiToken(token: string): string {
 }
 
 function secretKey(): Buffer {
-  const pepper = process.env.CLOUD_SIGNING_PEPPER || 'nexuzy-cloud-pepper';
-  return crypto.createHash('sha256').update(`nexuzy-cloud-secret-store:${pepper}`).digest();
+  return crypto.createHash('sha256').update(`nexuzy-cloud-secret-store:${signingPepper()}`).digest();
 }
 
 // Device secrets must be recoverable for HMAC verification. They are sealed

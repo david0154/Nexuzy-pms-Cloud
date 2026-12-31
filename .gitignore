@@ -9,6 +9,9 @@ build/
 coverage/
 *.tsbuildinfo
 
+# Built-in local cloud data (admin account, signing key, temporary state)
+.cloud-data/
+
 # Environment files (keep the example template)
 .env
 .env.*

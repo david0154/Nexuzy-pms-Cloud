@@ -2,6 +2,23 @@
 
 All notable changes to **Nexuzy PMS Cloud** are recorded here.
 
+## [1.1.0] — 2026-12-31
+
+### Easy setup
+
+- Built-in file storage is now the default. Normal setup needs no Redis, Upstash or Vercel KV. Data is saved in `.cloud-data/store.json` and writes are atomic. Upstash/KV stays optional for Vercel serverless or multiple servers.
+- The signing key is created automatically in `.cloud-data/pepper`. `CLOUD_SIGNING_PEPPER` is optional.
+- Removed the mandatory `CLOUD_ADMIN_TOTP_SECRET` environment requirement.
+- Added first-run cloud admin setup in the browser. Create the single admin account on the `/admin` screen.
+- Added **Security & 2FA** tab. Set up two-factor authentication from the admin panel by scanning a QR code, then entering a 6-digit code. Re-authentication skips the code when 2FA is off.
+- Added one-command start: `start-cloud.bat` on Windows, `./start-cloud.sh` on Mac/Linux and `npm run easy`. It installs packages if needed, builds, starts the app and opens the admin page.
+- Remote staff continue to sign in with their own Nexuzy PMS username and password. No cloud staff accounts are needed.
+- Updated README, setup guide and `.env.example` for non-technical users.
+
+### Checks
+
+- Added tests for file storage persistence, first-run admin setup without env variables, and GUI-guided 2FA setup.
+
 ## [1.0.0] — 2026-12-30
 
 Initial cloud release for **Nexuzy PMS v1.4.6**.

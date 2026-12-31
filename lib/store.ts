@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import type { KeyValueStore } from './types.ts';
 
 interface MemoryEntry {
@@ -43,6 +45,102 @@ export class MemoryStore implements KeyValueStore {
       }
       if (key.startsWith(prefix)) out.push(key);
     }
+    return out;
+  }
+}
+
+export function getDataDir(): string {
+  const configured = String(process.env.CLOUD_DATA_DIR || '').trim();
+  if (configured) return path.resolve(configured);
+  return path.join(process.cwd(), '.cloud-data');
+}
+
+// Built-in zero-setup storage for a single cloud server. It keeps temporary
+// relay/session state and the cloud admin account in one private JSON file.
+// Writes are atomic. If the folder is read-only (for example a serverless
+// deployment), it falls back to in-memory storage for the current process.
+export class FileStore implements KeyValueStore {
+  private data = new Map<string, MemoryEntry>();
+  private file: string;
+  private diskAvailable = true;
+
+  constructor(filePath?: string) {
+    this.file = filePath || path.join(getDataDir(), 'store.json');
+    this.load();
+  }
+
+  private load(): void {
+    try {
+      if (!fs.existsSync(this.file)) return;
+      const parsed = JSON.parse(fs.readFileSync(this.file, 'utf8')) as unknown;
+      if (!Array.isArray(parsed)) return;
+      for (const item of parsed) {
+        if (!Array.isArray(item) || item.length !== 2) continue;
+        const key = String(item[0]);
+        const raw = item[1] as { value?: unknown; expiresAt?: unknown };
+        const expiresAt = typeof raw?.expiresAt === 'number' ? raw.expiresAt : null;
+        if (expiresAt !== null && expiresAt <= Date.now()) continue;
+        this.data.set(key, { value: String(raw?.value ?? ''), expiresAt });
+      }
+    } catch {
+      // A damaged or unreadable file must not stop the cloud from starting.
+    }
+  }
+
+  private persist(): void {
+    if (!this.diskAvailable) return;
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      const temp = `${this.file}.${process.pid}.tmp`;
+      const entries = [...this.data.entries()].filter(([, entry]) => entry.expiresAt === null || entry.expiresAt > Date.now());
+      fs.writeFileSync(temp, JSON.stringify(entries), { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(temp, this.file);
+    } catch {
+      this.diskAvailable = false;
+    }
+  }
+
+  private live(key: string, persistExpired = false): MemoryEntry | null {
+    const entry = this.data.get(key);
+    if (!entry) return null;
+    if (entry.expiresAt !== null && entry.expiresAt <= Date.now()) {
+      this.data.delete(key);
+      if (persistExpired) this.persist();
+      return null;
+    }
+    return entry;
+  }
+
+  async get(key: string): Promise<string | null> {
+    const entry = this.live(key, true);
+    return entry ? entry.value : null;
+  }
+
+  async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
+    const ttl = Number(ttlSeconds);
+    const expiresAt = Number.isFinite(ttl) && ttl > 0 ? Date.now() + ttl * 1000 : null;
+    this.data.set(key, { value: String(value), expiresAt });
+    this.persist();
+  }
+
+  async del(key: string): Promise<void> {
+    this.data.delete(key);
+    this.persist();
+  }
+
+  async keys(prefix: string): Promise<string[]> {
+    const now = Date.now();
+    const out: string[] = [];
+    let changed = false;
+    for (const [key, entry] of this.data.entries()) {
+      if (entry.expiresAt !== null && entry.expiresAt <= now) {
+        this.data.delete(key);
+        changed = true;
+        continue;
+      }
+      if (key.startsWith(prefix)) out.push(key);
+    }
+    if (changed) this.persist();
     return out;
   }
 }
@@ -109,7 +207,11 @@ export function getStore(): KeyValueStore {
   if (g[GLOBAL_STORE_KEY]) return g[GLOBAL_STORE_KEY] as KeyValueStore;
   const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || '';
   const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || '';
-  const store = url && token ? new UpstashRestStore(url, token) : new MemoryStore();
+  const store = url && token
+    ? new UpstashRestStore(url, token)
+    : process.env.CLOUD_STORE === 'memory'
+      ? new MemoryStore()
+      : new FileStore();
   g[GLOBAL_STORE_KEY] = store;
   return store;
 }

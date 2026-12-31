@@ -1,6 +1,6 @@
 {
   "name": "nexuzy-pms-cloud",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Nexuzy PMS Cloud — optional communication infrastructure for Nexuzy PMS (Developed by Nexuzy Lab)",
@@ -16,18 +16,21 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.ts"
+    "test": "node --test tests/*.test.ts",
+    "easy": "node scripts/start-easy.mjs"
   },
   "engines": {
     "node": ">=20.6"
   },
   "dependencies": {
     "next": "^15.5.31",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "19.0.2",
     "@types/react-dom": "19.0.2",
     "typescript": "5.7.2"
