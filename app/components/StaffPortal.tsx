@@ -127,10 +127,10 @@ export default function StaffPortal({ hotelId: fixedHotelId }: { hotelId?: strin
       const image = qrImages[String(room.room_id || room.id)];
       if (!image) return '';
       const logoHtml = hotelLogo ? '<img class="hotel-logo" src="' + hotelLogo + '" alt="Hotel logo"/>' : '';
-      return `<section><header>${logoHtml}<h1>${hotelName}</h1><p>GUEST SERVICES</p></header><h2>ROOM ${escapeHtml(room.room_number)}</h2><img src="${image}" alt="Room QR"/><p>Scan for guest services, restaurant ordering and hotel assistance.</p><small>Powered by Nexuzy PMS</small></section>`;
+      return '<section><header>' + logoHtml + '<h1>' + hotelName + '</h1><p>GUEST SERVICES</p></header><h2>ROOM ' + escapeHtml(room.room_number) + '</h2><img src="' + image + '" alt="Room QR"/><p>Scan for guest services, restaurant ordering and hotel assistance.</p><small>Powered by Nexuzy PMS</small></section>';
     }).join('');
     popup.onload = () => popup.print();
-    popup.document.write(`<!doctype html><html><head><title>Room QR Posters</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111}section{height:265mm;box-sizing:border-box;text-align:center;page-break-after:always;padding:12mm;border:1px solid #ddd}header{background:#111;color:white;padding:12px}header .hotel-logo{display:block;max-width:48mm;max-height:22mm;object-fit:contain;margin:0 auto 8px;background:white;padding:3px}header h1{margin:0;font-size:24px}header p{margin:5px 0 0;font-size:11px;letter-spacing:2px}h2{font-size:30px;margin:24px 0 10px}img{width:78mm;height:78mm;object-fit:contain;margin:12mm auto}p{font-size:14px}small{display:block;margin-top:30mm;color:#555}</style></head><body>${pages}</body></html>`);
+    popup.document.write('<!doctype html><html><head><title>Room QR Posters</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111}section{height:265mm;box-sizing:border-box;text-align:center;page-break-after:always;padding:12mm;border:1px solid #ddd}header{background:#111;color:white;padding:12px}header .hotel-logo{display:block;max-width:48mm;max-height:22mm;object-fit:contain;margin:0 auto 8px;background:white;padding:3px}header h1{margin:0;font-size:24px}header p{margin:5px 0 0;font-size:11px;letter-spacing:2px}h2{font-size:30px;margin:24px 0 10px}img{width:78mm;height:78mm;object-fit:contain;margin:12mm auto}p{font-size:14px}small{display:block;margin-top:30mm;color:#555}</style></head><body>' + pages + '</body></html>');
     popup.document.close();
     popup.onload = () => popup.print();
   }
