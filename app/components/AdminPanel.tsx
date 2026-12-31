@@ -488,7 +488,7 @@ export default function AdminPanel() {
               </div>
               <button type="button" className="primary" style={{ marginTop: 18 }} disabled={busy || !domainConnection} onClick={() => adminAction('/api/admin/domains', 'POST', { connection_id: domainConnection, hostname: domainHost, type: domainType })}>Add domain</button>
             </div>
-            <p className="muted">Nexuzy PMS Cloud never changes DNS by itself. Add the records shown below at the hotel's DNS provider, then verify.</p>
+            <p className="muted">Add only a hotel-specific hostname here (for example, guest.hotelname.com or staff.hotelname.com). Shared Nexuzy platform URLs such as cloudpms.devilone.in, apipms.devilone.in and guest.devilone.in are configured once for the whole cloud and must not be assigned to an individual hotel here. Nexuzy PMS Cloud never changes DNS; add the records shown below at the hotel domain provider, then verify.</p>
           </div>
           <div className="grid">
             {domains.map((domain) => (
