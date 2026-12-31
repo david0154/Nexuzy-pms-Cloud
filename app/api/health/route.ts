@@ -33,7 +33,9 @@ export async function GET() {
     storage_warning: !info.persistent ? info.warning || null : null,
     signing_pepper_available: pepper.available,
     signing_pepper_mode: pepper.mode,
-    signing_pepper_warning: !pepper.available ? warnings[0] && !info.persistent ? warnings[1] : warnings[0] : null,
+    signing_pepper_warning: !pepper.available
+      ? 'CLOUD_SIGNING_PEPPER is missing. Set one stable random value for every Cloud API instance.'
+      : null,
     warnings,
     hotel_data_stored: false,
     timestamp: new Date().toISOString()
