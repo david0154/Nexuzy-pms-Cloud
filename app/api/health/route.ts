@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { signingPepperStatus } from '../../../lib/crypto.ts';
 import { getStore, storageInfo } from '../../../lib/store.ts';
 
 export const runtime = 'nodejs';
@@ -6,6 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const info = storageInfo();
+  const pepper = signingPepperStatus();
   let storeOk = true;
   try {
     const store = getStore();
@@ -13,7 +15,13 @@ export async function GET() {
   } catch {
     storeOk = false;
   }
-  const healthy = storeOk && info.persistent;
+  const healthy = storeOk && info.persistent && pepper.available;
+  const warnings = [
+    !info.persistent ? info.warning : '',
+    !pepper.available
+      ? 'CLOUD_SIGNING_PEPPER is missing. Set one stable random value in the deployment environment and apply it to every Cloud API instance.'
+      : ''
+  ].filter(Boolean);
   return NextResponse.json({
     status: healthy ? 'healthy' : 'degraded',
     product: 'Nexuzy PMS Cloud',
@@ -22,7 +30,11 @@ export async function GET() {
     storage: storeOk ? 'ok' : 'failed',
     storage_mode: info.mode,
     storage_persistent: info.persistent,
-    storage_warning: info.warning || null,
+    storage_warning: !info.persistent ? info.warning || null : null,
+    signing_pepper_available: pepper.available,
+    signing_pepper_mode: pepper.mode,
+    signing_pepper_warning: !pepper.available ? warnings[0] && !info.persistent ? warnings[1] : warnings[0] : null,
+    warnings,
     hotel_data_stored: false,
     timestamp: new Date().toISOString()
   }, { status: healthy ? 200 : 503 });
