@@ -48,6 +48,14 @@ function signingPepper(): string {
     fallbackPepper = generated;
     return generated;
   } catch (err) {
+    // Another local process may have created the key between existsSync and wx.
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      const saved = fs.readFileSync(path.join(getDataDir(), 'pepper'), 'utf8').trim();
+      if (saved) {
+        fallbackPepper = saved;
+        return saved;
+      }
+    }
     // A local server must never silently switch signing keys between processes.
     throw new Error('Unable to read or create the persistent local Cloud signing key.', { cause: err });
   }
