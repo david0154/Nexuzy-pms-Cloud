@@ -4,53 +4,83 @@
   <img src="public/logo.png" alt="Nexuzy PMS Cloud logo" width="180">
 </p>
 
-<h2 align="center">Nexuzy PMS Cloud</h2>
-
 <p align="center">
-  <strong>Optional secure communication infrastructure for Nexuzy PMS v1.4.6.</strong><br>
-  Remote staff access, internet Room QR guest traffic and live notifications — without opening the hotel's PMS to the internet.
+  <strong>Secure cloud relay and remote-access infrastructure for Nexuzy PMS.</strong><br>
+  Connect hotel staff and Room QR guest services over the internet while keeping hotel business data in the hotel's local PMS.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Nexuzy%20PMS-v1.4.6-0f766e?style=for-the-badge" alt="Nexuzy PMS v1.4.6">
-  <img src="https://img.shields.io/badge/Cloud-v1.1.1-c6a15b?style=for-the-badge" alt="Nexuzy PMS Cloud v1.1.1">
+  <a href="https://github.com/david0154/Nexuzy-pms-Cloud"><img src="https://img.shields.io/github/stars/david0154/Nexuzy-pms-Cloud?style=for-the-badge&logo=github&label=Stars" alt="GitHub stars"></a>
+  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/network/members"><img src="https://img.shields.io/github/forks/david0154/Nexuzy-pms-Cloud?style=for-the-badge&logo=github&label=Forks" alt="GitHub forks"></a>
+  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/issues"><img src="https://img.shields.io/github/issues/david0154/Nexuzy-pms-Cloud?style=for-the-badge&logo=github&label=Issues" alt="Open issues"></a>
+  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/commits/main"><img src="https://img.shields.io/github/last-commit/david0154/Nexuzy-pms-Cloud?style=for-the-badge&logo=github" alt="Last commit"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Cloud%20Release-v1.1.1-c6a15b?style=for-the-badge" alt="Cloud release 1.1.1">
+  <img src="https://img.shields.io/badge/PMS%20Compatibility-v1.4.6-0f766e?style=for-the-badge" alt="Nexuzy PMS compatibility 1.4.6">
   <img src="https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15">
   <img src="https://img.shields.io/badge/Node.js-%3E%3D20.9-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 20.9 or newer">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge" alt="MIT License"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/stargazers"><img src="https://img.shields.io/github/stars/david0154/Nexuzy-pms-Cloud?style=social" alt="GitHub stars"></a>
-  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/network/members"><img src="https://img.shields.io/github/forks/david0154/Nexuzy-pms-Cloud?style=social" alt="GitHub forks"></a>
-  <a href="https://github.com/david0154/Nexuzy-pms-Cloud/issues"><img src="https://img.shields.io/github/issues/david0154/Nexuzy-pms-Cloud" alt="GitHub issues"></a>
-</p>
-
-<p align="center">
-  <a href="docs/SETUP.md">Complete Setup & Deployment Guide</a> ·
+  <a href="docs/SETUP.md">Setup & Deployment</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="LICENSE">License</a> ·
   <a href="https://github.com/david0154/Nexuzy-PMS">Nexuzy PMS</a>
 </p>
 
-<p align="center">Developed by <strong>Nexuzy Lab</strong></p>
+<p align="center">Built and maintained by <strong>Nexuzy Lab</strong></p>
 
 ---
 
-## Overview
+## About
 
-Nexuzy PMS Cloud is an optional communication and relay layer for supported Nexuzy PMS installations. It allows authorized staff and guests to reach selected PMS functions over the internet while the hotel's PMS database remains on the hotel's own computer.
+**Nexuzy PMS Cloud** is an optional, self-hostable communication and relay service for [Nexuzy PMS](https://github.com/david0154/Nexuzy-PMS). It enables authorized remote staff access, internet Room QR guest services, live notifications and hotel connection management without exposing a hotel's local PMS server or database directly to the public internet.
 
-**Cloud does not replace the native PMS.** Room inventory, reservations, guests, invoices, bills, restaurant records, staff accounts and hotel settings remain in the hotel's local PMS database. Cloud stores only its own control and connection data, plus short-lived relay state.
+The hotel continues to own and operate its business data locally. Reservations, rooms, guest records, invoices, payments, restaurant orders, staff accounts and hotel settings remain in the hotel's local PMS database. Cloud handles connection control, authentication support and short-lived request/response relay data; it is not a replacement for the native PMS or a hosted hotel database.
 
-## Main capabilities
+## Contents
 
-- **Remote Staff Portal** — staff authenticate using their existing hotel PMS credentials; PMS permissions continue to apply.
-- **Internet Room QR Guest Portal** — relays supported guest requests to the connected hotel's PMS.
-- **Outbound signed connection** — the hotel PMS agent initiates the connection to Cloud; no inbound router port forwarding is required.
-- **Live notifications** — relays supported notification events and checkout invalidations.
+- [Key capabilities](#key-capabilities)
+- [Architecture and data boundaries](#architecture-and-data-boundaries)
+- [Quick start](#quick-start)
+- [Local URLs](#local-urls)
+- [Production domains](#production-domains)
+- [Deployment options](#deployment-options)
+- [Environment configuration](#environment-configuration)
+- [How the PMS connection works](#how-the-pms-connection-works)
+- [Health check](#health-check)
+- [Development and verification](#development-and-verification)
+- [Documentation](#documentation)
+- [Repository topics](#repository-topics)
+- [License](#license)
+
+## Key capabilities
+
+- **Remote Staff Portal** — staff sign in with their existing hotel PMS credentials; the PMS continues to enforce its own permissions.
+- **Internet Room QR Guest Portal** — guests can access supported room services and requests through the hotel's internet-facing guest portal.
+- **Outbound signed connection** — the hotel PMS agent initiates its connection to Cloud, avoiding inbound router port forwarding.
+- **Live notifications** — relays supported notification events and checkout invalidations to connected clients.
 - **Hotel connection administration** — create, approve, suspend and revoke hotel connections and device credentials.
-- **Custom domain management** — DNS CNAME and TXT ownership verification, domain activation and host-to-hotel binding.
-- **Security controls** — signed device requests, one-time enrollment secrets, admin sessions, role checks, audit events and authenticator-based 2FA.
+- **Custom domain management** — generate and verify DNS CNAME/TXT records, activate domains and bind hostnames to hotels.
+- **Security controls** — signed device requests, one-time enrollment secrets, administrator sessions, role checks, audit events and authenticator-based two-factor authentication.
+- **Flexible hosting** — run locally, on a persistent VPS/Render disk, or on serverless hosting with correctly configured shared storage.
+
+## Architecture and data boundaries
+
+Nexuzy PMS Cloud is a relay/control plane, not the system of record for hotel operations.
+
+| Data or responsibility | Where it lives |
+| --- | --- |
+| Rooms, reservations and guest records | Hotel's local Nexuzy PMS |
+| Bills, invoices, payments and restaurant records | Hotel's local Nexuzy PMS |
+| Staff accounts and hotel settings | Hotel's local Nexuzy PMS |
+| Cloud admin, hotel pairing and device credentials | Cloud control storage |
+| Short-lived relay requests and responses | Cloud relay storage |
+
+Cloud does not copy the hotel's SQLite database or independently create bookings, allocate rooms, calculate bills or settle payments. Local PMS, hotel LAN and local Room QR operation do not require Cloud.
 
 ## Quick start
 
@@ -61,11 +91,11 @@ Nexuzy PMS Cloud is an optional communication and relay layer for supported Nexu
 3. Double-click `start-cloud.bat`.
 4. Wait for the build and startup message.
 5. Open `http://127.0.0.1:3000/admin` if the browser does not open automatically.
-6. Create the one Cloud admin account and complete the authenticator 2FA setup.
+6. Create the Cloud administrator account and complete authenticator 2FA setup.
 
 ### macOS / Linux
 
-From the Cloud repository folder:
+From the repository folder, run:
 
 ```bash
 npm run easy
@@ -73,7 +103,7 @@ npm run easy
 
 Or run `./start-cloud.sh`. Keep the terminal open while the service runs; press `Ctrl+C` to stop it.
 
-### Local URLs
+## Local URLs
 
 | Page | URL |
 | --- | --- |
@@ -93,9 +123,9 @@ The current Nexuzy platform hostnames are:
 | Cloud API and PMS agent | `apipms.devilone.in` |
 | Guest portal | `guest.devilone.in` |
 
-These are shared platform domains, not hotel custom domains. Configure each hostname in the Vercel project and create the corresponding DNS records at the authoritative DNS provider. Set the public base variables as described in the [deployment guide](docs/SETUP.md#6-configure-production-domains).
+Add each hostname to the hosting project and create its DNS record with the authoritative DNS provider. Configure the public base URL environment variables described in the [deployment guide](docs/SETUP.md#6-configure-production-domains). These are shared platform domains, not hotel-specific custom domains.
 
-## Deployment choices
+## Deployment options
 
 | Hosting | Persistent control storage | Signing key |
 | --- | --- | --- |
@@ -104,11 +134,11 @@ These are shared platform domains, not hotel custom domains. Configure each host
 | Vercel serverless | Upstash Redis or Vercel KV | Required `CLOUD_SIGNING_PEPPER` |
 | Multiple Cloud instances | Shared Upstash Redis / Vercel KV | Same `CLOUD_SIGNING_PEPPER` on every instance |
 
-Vercel serverless does not provide persistent local files. Do not deploy a production Cloud instance there without shared storage and a stable signing key. Check `/api/health` after deployment; the expected status is `healthy`.
+Vercel serverless does not provide persistent local files. Do not run a production Cloud deployment there without shared storage and a stable signing key. After deployment, check `/api/health`; the expected status is `healthy`.
 
 ## Environment configuration
 
-Normal single-server setup requires no `.env.local` file. For hosted deployments, configure environment variables in the hosting provider:
+A normal single-server installation does not require a `.env.local` file. For hosted deployments, configure the relevant variables in your hosting provider.
 
 | Variable | Purpose |
 | --- | --- |
@@ -123,7 +153,7 @@ Normal single-server setup requires no `.env.local` file. For hosted deployments
 | `VERCEL_TOKEN` / `VERCEL_PROJECT_ID` | Optional automatic custom-domain registration |
 | `VERCEL_CNAME_TARGET` | Optional override for the Vercel CNAME target |
 
-See [`.env.example`](.env.example) for safe placeholders and [the full setup guide](docs/SETUP.md) for exact instructions. Never commit real environment values, enrollment secrets, admin credentials, or the `.cloud-data` directory.
+See [`.env.example`](.env.example) for safe placeholders and the [complete setup guide](docs/SETUP.md) for exact configuration instructions. Never commit real environment values, enrollment secrets, administrator credentials or the `.cloud-data` directory.
 
 ## How the PMS connection works
 
@@ -131,16 +161,9 @@ See [`.env.example`](.env.example) for safe placeholders and [the full setup gui
 2. Cloud provides a connection ID and one-time enrollment secret.
 3. An authorized operator enters those values and the Cloud API URL in the hotel's Nexuzy PMS Cloud settings.
 4. The PMS agent initiates signed outbound HTTPS communication and polls for permitted relay work.
-5. Cloud forwards supported staff and guest requests to the PMS agent; the local PMS handles the request using its own data and permission rules.
+5. Cloud forwards supported staff and guest requests to the PMS agent; the local PMS processes each request using its own data and permission rules.
 
-Cloud does not open a database connection to the hotel and does not copy the hotel SQLite database.
-
-## What Cloud does not do
-
-- It is not a cloud-hosted hotel database or independent PMS.
-- It does not independently create or confirm bookings, allocate rooms, calculate bills or settle payments.
-- It does not expose the hotel's PMS server directly to the public internet.
-- It is not required for local PMS, hotel LAN or local Room QR operation.
+No inbound database connection is opened from Cloud to the hotel.
 
 ## Health check
 
@@ -169,6 +192,12 @@ npm run build
 - [Environment variable template](.env.example)
 - [Release history](CHANGELOG.md)
 - [MIT License](LICENSE)
+
+## Repository topics
+
+Suggested GitHub topics for discoverability:
+
+`nexuzy` · `nexuzy-pms` · `hotel-pms` · `hotel-management` · `hospitality` · `cloud-infrastructure` · `remote-access` · `guest-portal` · `room-qr` · `nextjs` · `typescript` · `nodejs` · `open-source`
 
 ## License
 
